@@ -7,16 +7,15 @@ import lombok.Setter;
 import java.util.List;
 
 @Entity
-@Table(name="users",
-uniqueConstraints = {
+@Table(name = "users", uniqueConstraints = {
         @UniqueConstraint(columnNames = "email")
 })
 @Getter
 @Setter
-public class User extends BaseEntity{
+public class User extends BaseEntity {
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name="organization_id")
+    @JoinColumn(name = "organization_id")
     private Organization organization;
 
     @Column(nullable = false)
@@ -25,13 +24,14 @@ public class User extends BaseEntity{
     @Column(nullable = false)
     private String email;
 
-    @Column(name="password_hash", nullable = false)
+    @Column(name = "password_hash", nullable = false)
     private String passwordHash;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private String role;
+    private Role role;
 
-    @Column(name="is_verified")
+    @Column(name = "is_verified")
     private boolean isVerified;
 
     @OneToMany(mappedBy = "createdBy", fetch = FetchType.LAZY)

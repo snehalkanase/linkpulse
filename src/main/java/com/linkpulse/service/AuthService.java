@@ -1,5 +1,8 @@
 package com.linkpulse.service;
 
+import com.linkpulse.exception.BadRequestException;
+import com.linkpulse.exception.ConflictException;
+import com.linkpulse.exception.UnauthorizedException;
 import com.linkpulse.dto.AuthDTOs.AuthResponse;
 import com.linkpulse.dto.AuthDTOs.LoginRequest;
 import com.linkpulse.dto.AuthDTOs.RegisterRequest;
@@ -21,17 +24,17 @@ public class AuthService {
     @Transactional
     public AuthResponse register(RegisterRequest request) {
         if (userRepository.existsByEmail(request.getEmail())) {
-            throw new IllegalArgumentException("User with email '" + request.getEmail() + "' already exists.");
+            throw new ConflictException("User with email '" + request.getEmail() + "' already exists.");
         }
         if (request.getOrganizationCode() == null || request.getOrganizationCode().isBlank()) {
-            throw new IllegalArgumentException("Organization code is required.");
+            throw new BadRequestException("Organization code is required.");
         }
         Organization organization = organizationRepository
                 .findByCode(request.getOrganizationCode().trim().toUpperCase())
-                .orElseThrow(() -> new IllegalArgumentException("Invalid organization code"));
+                .orElseThrow(() -> new BadRequestException("Invalid organization code"));
 
         if (request.getRole() == null) {
-            throw new IllegalArgumentException("User Role is required.");
+            throw new BadRequestException("User Role is required.");
         }
 
         // org.setCode(orgCode);
@@ -62,10 +65,10 @@ public class AuthService {
     @Transactional(readOnly = true)
     public AuthResponse login(LoginRequest request) {
         User user = userRepository.findByEmail(request.getEmail().trim().toLowerCase())
-                .orElseThrow(() -> new IllegalArgumentException("Invalid email or password"));
+                .orElseThrow(() -> new UnauthorizedException("Invalid email or password"));
 
         if (!request.getPassword().equals(user.getPasswordHash())) {
-            throw new IllegalArgumentException("Invalid email or password");
+            throw new UnauthorizedException("Invalid email or password");
         }
 
         Organization org = user.getOrganization();

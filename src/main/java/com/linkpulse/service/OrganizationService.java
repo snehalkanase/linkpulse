@@ -1,5 +1,6 @@
 package com.linkpulse.service;
 
+import com.linkpulse.exception.ConflictException;
 import com.linkpulse.entities.Organization;
 import com.linkpulse.repositories.OrganizationRepository;
 import org.springframework.stereotype.Service;
@@ -19,7 +20,7 @@ public class OrganizationService {
     @Transactional
     public Organization createOrganization(Organization organization) {
         if (organizationRepository.existsByCode(organization.getCode())) {
-            throw new IllegalArgumentException(
+            throw new ConflictException(
                     "Organization code already exists: " + organization.getCode()
             );
         }

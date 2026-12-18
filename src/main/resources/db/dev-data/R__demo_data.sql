@@ -1,0 +1,51 @@
+-- DEV-ONLY demo data. Loaded only by the dev profile
+-- (spring.flyway.locations includes classpath:db/dev-data); never in prod or tests.
+-- Repeatable migration: Flyway re-runs it whenever this file changes, so every
+-- statement must be idempotent (fixed ids + ON CONFLICT DO NOTHING).
+--
+-- Demo logins (org code DEMO):
+--   admin@demo.linkpulse.local / demo1234   (ADMIN)
+--   user@demo.linkpulse.local  / demo1234   (USER)
+-- NOTE: passwords are stored as plain text because AuthService does not hash yet.
+-- Phase 1 (Spring Security + BCrypt) must replace these with BCrypt hashes.
+
+INSERT INTO organizations (id, name, code, plan_type)
+VALUES ('00000000-0000-0000-0000-00000000d001', 'Demo Organization', 'DEMO', 'FREE')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO users (id, organization_id, name, email, password_hash, role, is_verified)
+VALUES
+    ('00000000-0000-0000-0000-00000000d101', '00000000-0000-0000-0000-00000000d001',
+     'Demo Admin', 'admin@demo.linkpulse.local', 'demo1234', 'ADMIN', TRUE),
+    ('00000000-0000-0000-0000-00000000d102', '00000000-0000-0000-0000-00000000d001',
+     'Demo User', 'user@demo.linkpulse.local', 'demo1234', 'USER', TRUE)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO links (id, organization_id, created_by, original_url, short_url, title, is_active, expires_at)
+VALUES
+    ('00000000-0000-0000-0000-00000000d201', '00000000-0000-0000-0000-00000000d001',
+     '00000000-0000-0000-0000-00000000d101', 'https://spring.io/projects/spring-boot',
+     'demo-spring', 'Spring Boot', TRUE, NULL),
+    ('00000000-0000-0000-0000-00000000d202', '00000000-0000-0000-0000-00000000d001',
+     '00000000-0000-0000-0000-00000000d102', 'https://www.postgresql.org/docs/',
+     'demo-pg', 'PostgreSQL docs', TRUE, NULL),
+    ('00000000-0000-0000-0000-00000000d203', '00000000-0000-0000-0000-00000000d001',
+     '00000000-0000-0000-0000-00000000d101', 'https://example.com/old-campaign',
+     'demo-expired', 'Expired campaign (returns 410)', TRUE, TIMESTAMPTZ '2025-01-01 00:00:00+00'),
+    ('00000000-0000-0000-0000-00000000d204', '00000000-0000-0000-0000-00000000d001',
+     '00000000-0000-0000-0000-00000000d101', 'https://example.com/paused',
+     'demo-paused', 'Paused link (returns 410)', FALSE, NULL)
+ON CONFLICT DO NOTHING;
+
+-- A few clicks on demo-spring so the analytics endpoints have something to show.
+INSERT INTO link_clicks (id, link_id, ip_address, country, city, device_type, browser, referrer, clicked_at)
+VALUES
+    ('00000000-0000-0000-0000-00000000d301', '00000000-0000-0000-0000-00000000d201',
+     '203.0.113.10', 'India', 'Pune', 'Desktop', 'Chrome', 'https://www.google.com/', now() - interval '3 days'),
+    ('00000000-0000-0000-0000-00000000d302', '00000000-0000-0000-0000-00000000d201',
+     '203.0.113.11', 'India', 'Mumbai', 'Mobile', 'Safari', 'https://t.co/', now() - interval '2 days'),
+    ('00000000-0000-0000-0000-00000000d303', '00000000-0000-0000-0000-00000000d201',
+     '198.51.100.7', 'United States', 'New York', 'Desktop', 'Firefox', NULL, now() - interval '1 day'),
+    ('00000000-0000-0000-0000-00000000d304', '00000000-0000-0000-0000-00000000d201',
+     '198.51.100.8', 'Germany', 'Berlin', 'Tablet', 'Edge', 'https://www.linkedin.com/', now() - interval '5 hours')
+ON CONFLICT DO NOTHING;

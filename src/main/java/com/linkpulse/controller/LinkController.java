@@ -4,6 +4,7 @@ import com.linkpulse.dto.CreateLinkRequest;
 import com.linkpulse.dto.LinkResponse;
 import com.linkpulse.dto.UpdateLinkRequest;
 import com.linkpulse.service.LinkService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
@@ -22,7 +23,7 @@ public class LinkController {
 
     @PostMapping
     public ResponseEntity<LinkResponse> createLink(
-            @RequestBody CreateLinkRequest request,
+            @Valid @RequestBody CreateLinkRequest request,
             @RequestParam(required = false) UUID userId,
             @RequestParam(required = false) UUID orgId) {
         LinkResponse response = linkService.createLink(request, userId, orgId);
@@ -46,7 +47,7 @@ public class LinkController {
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<LinkResponse> updateLink(@PathVariable UUID id, @RequestBody UpdateLinkRequest request) {
+    public ResponseEntity<LinkResponse> updateLink(@PathVariable UUID id, @Valid @RequestBody UpdateLinkRequest request) {
         LinkResponse response = linkService.updateLink(id, request);
         return ResponseEntity.ok(response);
     }

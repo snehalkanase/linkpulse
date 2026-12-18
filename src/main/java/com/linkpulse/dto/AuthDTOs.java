@@ -1,5 +1,9 @@
 package com.linkpulse.dto;
 
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -16,10 +20,24 @@ public class AuthDTOs {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class RegisterRequest {
+        @NotBlank
+        @Email
+        @Size(max = 255)
         private String email;
+
+        @NotBlank
+        @Size(min = 8, max = 128)
         private String password;
+
+        @NotBlank
+        @Size(max = 255)
         private String name;
+
+        @NotBlank
+        @Size(max = 50)
         private String organizationCode;
+
+        @NotNull
         private Role role;
     }
 
@@ -28,7 +46,14 @@ public class AuthDTOs {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class LoginRequest {
+        @NotBlank
+        @Email
+        @Size(max = 255)
         private String email;
+
+        // No minimum: the length rule applies to new passwords, not to existing accounts.
+        @NotBlank
+        @Size(max = 128)
         private String password;
     }
 

@@ -27,6 +27,8 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class LinkService {
 
+    private static final int MAX_TITLE_LENGTH = 255;
+
     private final LinkRepository linkRepository;
     private final UserRepository userRepository;
     private final OrganizationRepository organizationRepository;
@@ -63,7 +65,7 @@ public class LinkService {
         link.setOriginalUrl(request.getOriginalUrl());
         link.setShortUrl(shortCode);
         link.setTitle(request.getTitle() != null && !request.getTitle().isBlank() ? request.getTitle()
-                : request.getOriginalUrl());
+                : defaultTitle(request.getOriginalUrl()));
         link.setIsActive(true);
         link.setExpiresAt(request.getExpiresAt());
         link.setCreatedBy(user);
@@ -143,6 +145,11 @@ public class LinkService {
             throw new NotFoundException("Link not found with id: " + id);
         }
         linkRepository.deleteById(id);
+    }
+
+    /** The URL itself, cut to fit the title column. */
+    private static String defaultTitle(String url) {
+        return url != null && url.length() > MAX_TITLE_LENGTH ? url.substring(0, MAX_TITLE_LENGTH) : url;
     }
 
     private LinkResponse mapToResponse(Link link, long clickCount) {

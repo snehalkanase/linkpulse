@@ -29,9 +29,32 @@ jobs:
           java-version: "21"
           cache: maven
 
+      # ./mvnw downloads Maven itself before building. Keep that download in the cache so
+      # a Maven Central hiccup cannot fail the build.
+      - name: Cache Maven distribution
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/wrapper
+          key: maven-wrapper-${{ hashFiles('linkpulse-backend/.mvn/wrapper/maven-wrapper.properties') }}
+
+      # Retry the download (verbose, so a failure shows why). If it keeps failing, use the
+      # Maven that the Ubuntu runner already has installed.
+      - name: Set up Maven
+        id: maven
+        env:
+          MVNW_VERBOSE: "true"
+        run: |
+          for attempt in 1 2 3; do
+            if ./mvnw -B -v; then echo "cmd=./mvnw" >> "$GITHUB_OUTPUT"; exit 0; fi
+            echo "Maven wrapper download failed (attempt $attempt of 3)"; sleep $((attempt * 10))
+          done
+          echo "::warning::Maven wrapper download failed; using the runner's Maven instead."
+          mvn -B -v
+          echo "cmd=mvn" >> "$GITHUB_OUTPUT"
+
       # Tests start Postgres with Testcontainers; the Ubuntu runner already has Docker.
       - name: Build and test
-        run: ./mvnw -B -ntp verify
+        run: ${{ steps.maven.outputs.cmd }} -B -ntp verify
 
       - name: Upload test reports
         if: failure()

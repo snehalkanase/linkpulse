@@ -1,6 +1,6 @@
 package com.linkpulse.link.service;
 
-import com.linkpulse.analytics.repository.LinkClickRepository;
+import com.linkpulse.link.service.ClickCounter;
 import com.linkpulse.identity.repository.UserRepository;
 import com.linkpulse.link.dto.CreateLinkRequest;
 import com.linkpulse.link.repository.LinkRepository;
@@ -18,7 +18,7 @@ class LinkServiceTests {
 
     private final LinkRepository linkRepository = mock(LinkRepository.class);
     private final LinkService linkService = new LinkService(linkRepository, mock(UserRepository.class),
-            mock(OrganizationRepository.class), mock(LinkClickRepository.class),
+            mock(OrganizationRepository.class), mock(ClickCounter.class),
             new AppProperties("http://localhost:8080", "http://localhost:8080", null));
 
     /** links.title holds 255 characters, while a valid destination URL can be up to 2048. */

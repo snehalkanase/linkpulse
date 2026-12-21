@@ -1,6 +1,5 @@
 package com.linkpulse.link.entity;
 
-import com.linkpulse.analytics.entity.LinkClick;
 import com.linkpulse.identity.entity.User;
 import com.linkpulse.shared.persistence.BaseEntity;
 import com.linkpulse.tenancy.entity.Organization;
@@ -9,7 +8,6 @@ import lombok.Getter;
 import lombok.Setter;
 
 import java.time.Instant;
-import java.util.List;
 
 @Entity
 @Table(name="links",
@@ -44,7 +42,4 @@ public class Link extends BaseEntity{
 
     @Column(name = "expires_at")
     private Instant expiresAt;
-
-    @OneToMany(mappedBy = "link", fetch = FetchType.LAZY)
-    private List<LinkClick> clicks;
 }

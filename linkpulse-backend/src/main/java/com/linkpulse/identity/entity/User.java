@@ -1,13 +1,11 @@
 package com.linkpulse.identity.entity;
 
-import com.linkpulse.link.entity.Link;
 import com.linkpulse.shared.persistence.BaseEntity;
 import com.linkpulse.tenancy.entity.Organization;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 
-import java.util.List;
 
 @Entity
 @Table(name = "users", uniqueConstraints = {
@@ -36,7 +34,4 @@ public class User extends BaseEntity {
 
     @Column(name = "is_verified")
     private boolean isVerified;
-
-    @OneToMany(mappedBy = "createdBy", fetch = FetchType.LAZY)
-    private List<Link> links;
 }

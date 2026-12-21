@@ -1,6 +1,6 @@
 package com.linkpulse.link.controller;
 
-import com.linkpulse.analytics.repository.LinkClickRepository;
+import com.linkpulse.link.service.ClickCounter;
 import com.linkpulse.identity.repository.UserRepository;
 import com.linkpulse.link.entity.Link;
 import com.linkpulse.link.repository.LinkRepository;
@@ -52,7 +52,7 @@ class LinkListTests {
     private LinkRepository linkRepository;
 
     @MockitoBean
-    private LinkClickRepository linkClickRepository;
+    private ClickCounter clickCounter;
 
     @MockitoBean
     private UserRepository userRepository;

@@ -1,6 +1,5 @@
 package com.linkpulse.link.service;
 
-import com.linkpulse.analytics.repository.LinkClickRepository;
 import com.linkpulse.identity.entity.User;
 import com.linkpulse.identity.repository.UserRepository;
 import com.linkpulse.link.dto.CreateLinkRequest;
@@ -33,7 +32,7 @@ public class LinkService {
     private final LinkRepository linkRepository;
     private final UserRepository userRepository;
     private final OrganizationRepository organizationRepository;
-    private final LinkClickRepository linkClickRepository;
+    private final ClickCounter clickCounter;
     private final AppProperties appProperties;
 
     @Transactional
@@ -80,7 +79,7 @@ public class LinkService {
     public LinkResponse getLinkById(UUID id) {
         Link link = linkRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Link not found with id: " + id));
-        long clickCount = linkClickRepository.countByLinkId(link.getId());
+        long clickCount = clickCounter.countClicks(link.getId());
         return mapToResponse(link, clickCount);
     }
 
@@ -102,7 +101,7 @@ public class LinkService {
         }
 
         return PageResponse.from(linkPage.map(link -> {
-            long clickCount = linkClickRepository.countByLinkId(link.getId());
+            long clickCount = clickCounter.countClicks(link.getId());
             return mapToResponse(link, clickCount);
         }));
     }
@@ -126,7 +125,7 @@ public class LinkService {
         }
 
         Link updated = linkRepository.save(link);
-        long clickCount = linkClickRepository.countByLinkId(updated.getId());
+        long clickCount = clickCounter.countClicks(updated.getId());
         return mapToResponse(updated, clickCount);
     }
 
@@ -136,7 +135,7 @@ public class LinkService {
                 .orElseThrow(() -> new NotFoundException("Link not found with id: " + id));
         link.setIsActive(!Boolean.TRUE.equals(link.getIsActive()));
         Link updated = linkRepository.save(link);
-        long clickCount = linkClickRepository.countByLinkId(updated.getId());
+        long clickCount = clickCounter.countClicks(updated.getId());
         return mapToResponse(updated, clickCount);
     }
 

@@ -21,9 +21,9 @@ jobs:
       contents: read
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
@@ -32,7 +32,7 @@ jobs:
       # ./mvnw downloads Maven itself before building. Keep that download in the cache so
       # a Maven Central hiccup cannot fail the build.
       - name: Cache Maven distribution
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.m2/wrapper
           key: maven-wrapper-${{ hashFiles('linkpulse-backend/.mvn/wrapper/maven-wrapper.properties') }}
@@ -53,12 +53,35 @@ jobs:
           echo "cmd=mvn" >> "$GITHUB_OUTPUT"
 
       # Tests start Postgres with Testcontainers; the Ubuntu runner already has Docker.
+      # ModuleStructureTests fails the build on a module cycle or an illegal cross-module access.
       - name: Build and test
         run: ${{ steps.maven.outputs.cmd }} -B -ntp verify
 
+      - name: Coverage summary
+        if: always()
+        run: |
+          csv=target/site/jacoco/jacoco.csv
+          [ -f "$csv" ] || { echo "No coverage report (the build stopped before tests finished)."; exit 0; }
+          awk -F, 'NR > 1 { lm += $8; lc += $9; bm += $6; bc += $7 }
+            END {
+              printf "### Test coverage\n\n| | Covered | Total | %% |\n|---|---|---|---|\n"
+              printf "| Lines | %d | %d | %.1f%% |\n", lc, lc + lm, 100 * lc / (lc + lm)
+              printf "| Branches | %d | %d | %.1f%% |\n", bc, bc + bm, (bc + bm) ? 100 * bc / (bc + bm) : 0
+            }' "$csv" >> "$GITHUB_STEP_SUMMARY"
+          cat "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-report
+          path: linkpulse-backend/target/site/jacoco/
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Upload test reports
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: surefire-reports
           path: linkpulse-backend/target/surefire-reports/

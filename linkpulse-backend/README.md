@@ -46,7 +46,7 @@ Every error response is an RFC 9457 problem document (`application/problem+json`
 {"type":"about:blank","title":"Not Found","status":404,"detail":"Link not found with id: ...","instance":"/api/v1/links/..."}
 ```
 
-Services throw the exceptions in `com.linkpulse.exception` (`NotFoundException`, `ConflictException`,
+Services throw the exceptions in `com.linkpulse.shared.exception` (`NotFoundException`, `ConflictException`,
 `GoneException`, ...) and `GlobalExceptionHandler` maps them to 400/401/403/404/409/410/429,
 database constraint errors to 400/409, and an unreachable database to 503.
 

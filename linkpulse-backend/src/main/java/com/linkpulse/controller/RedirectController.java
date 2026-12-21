@@ -4,6 +4,7 @@ import com.linkpulse.entities.Link;
 import com.linkpulse.exception.GoneException;
 import com.linkpulse.service.AnalyticsService;
 import com.linkpulse.service.LinkService;
+import com.linkpulse.util.UserAgentParser;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
@@ -42,7 +43,7 @@ public class RedirectController {
         String userAgent = request.getHeader("User-Agent");
         String referrer = request.getHeader("Referer");
 
-        String browser = parseBrowser(userAgent);
+        String browser = UserAgentParser.browser(userAgent);
         String device = parseDevice(userAgent);
 
         // Record click asynchronously or directly
@@ -51,15 +52,6 @@ public class RedirectController {
         HttpHeaders headers = new HttpHeaders();
         headers.add(HttpHeaders.LOCATION, link.getOriginalUrl());
         return new ResponseEntity<>(headers, HttpStatus.FOUND); // 302 Found Redirect
-    }
-
-    private String parseBrowser(String ua) {
-        if (ua == null) return "Unknown";
-        if (ua.contains("Chrome")) return "Chrome";
-        if (ua.contains("Safari") && !ua.contains("Chrome")) return "Safari";
-        if (ua.contains("Firefox")) return "Firefox";
-        if (ua.contains("Edg")) return "Edge";
-        return "Other";
     }
 
     private String parseDevice(String ua) {

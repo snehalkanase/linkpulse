@@ -5,6 +5,7 @@ import com.linkpulse.exception.NotFoundException;
 import com.linkpulse.config.AppProperties;
 import com.linkpulse.dto.CreateLinkRequest;
 import com.linkpulse.dto.LinkResponse;
+import com.linkpulse.dto.PageResponse;
 import com.linkpulse.dto.UpdateLinkRequest;
 import com.linkpulse.entities.Link;
 import com.linkpulse.entities.Organization;
@@ -28,6 +29,7 @@ import java.util.UUID;
 public class LinkService {
 
     private static final int MAX_TITLE_LENGTH = 255;
+    private static final int MAX_PAGE_SIZE = 100;
 
     private final LinkRepository linkRepository;
     private final UserRepository userRepository;
@@ -90,8 +92,8 @@ public class LinkService {
     }
 
     @Transactional(readOnly = true)
-    public Page<LinkResponse> listOrganizationLinks(UUID orgId, String search, int page, int size) {
-        PageRequest pageRequest = PageRequest.of(page, size, Sort.by("createdAt").descending());
+    public PageResponse<LinkResponse> listOrganizationLinks(UUID orgId, String search, int page, int size) {
+        PageRequest pageRequest = PageRequest.of(page, Math.min(size, MAX_PAGE_SIZE), Sort.by("createdAt").descending());
         Page<Link> linkPage;
 
         if (search != null && !search.trim().isEmpty()) {
@@ -100,10 +102,10 @@ public class LinkService {
             linkPage = linkRepository.findByOrganizationId(orgId, pageRequest);
         }
 
-        return linkPage.map(link -> {
+        return PageResponse.from(linkPage.map(link -> {
             long clickCount = linkClickRepository.countByLinkId(link.getId());
             return mapToResponse(link, clickCount);
-        });
+        }));
     }
 
     @Transactional

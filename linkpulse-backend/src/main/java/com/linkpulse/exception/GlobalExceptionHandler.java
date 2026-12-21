@@ -14,6 +14,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import java.sql.SQLException;
@@ -28,7 +29,7 @@ import java.util.Map;
  *   <li>{@link ApiException} subclasses: their own status (400, 401, 403, 404, 409, 410, 429)</li>
  *   <li>Spring MVC errors (bad JSON, bad UUID in the path, unknown route, wrong method, ...):
  *       handled by {@link ResponseEntityExceptionHandler} with the standard status</li>
- *   <li>Bean-validation failures: 400 with a per-field {@code errors} map</li>
+ *   <li>Bean-validation failures: 400 with an {@code errors} map per field or parameter</li>
  *   <li>Database constraint violations: 409 (unique/foreign key) or 400 (not-null/check)</li>
  *   <li>Database unreachable: 503</li>
  *   <li>Anything else: 500, logged with its stack trace, no internals sent to the client</li>
@@ -84,7 +85,25 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         ex.getBindingResult().getFieldErrors()
                 .forEach(fe -> errors.putIfAbsent(fe.getField(), fe.getDefaultMessage()));
 
-        ProblemDetail body = ex.getBody();
+        return validationProblem(ex, ex.getBody(), errors, headers, status, request);
+    }
+
+    /** Same body for constraints on query and path parameters: {"errors": {"size": "message"}}. */
+    @Override
+    protected ResponseEntity<Object> handleHandlerMethodValidationException(HandlerMethodValidationException ex,
+                                                                            HttpHeaders headers,
+                                                                            HttpStatusCode status,
+                                                                            WebRequest request) {
+        Map<String, String> errors = new LinkedHashMap<>();
+        ex.getParameterValidationResults().forEach(result -> errors.putIfAbsent(
+                result.getMethodParameter().getParameterName(),
+                result.getResolvableErrors().get(0).getDefaultMessage()));
+
+        return validationProblem(ex, ex.getBody(), errors, headers, status, request);
+    }
+
+    private ResponseEntity<Object> validationProblem(Exception ex, ProblemDetail body, Map<String, String> errors,
+                                                     HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         body.setDetail("Validation failed.");
         body.setProperty("errors", errors);
         return handleExceptionInternal(ex, body, headers, status, request);

@@ -2,11 +2,13 @@ package com.linkpulse.controller;
 
 import com.linkpulse.dto.CreateLinkRequest;
 import com.linkpulse.dto.LinkResponse;
+import com.linkpulse.dto.PageResponse;
 import com.linkpulse.dto.UpdateLinkRequest;
 import com.linkpulse.service.LinkService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -18,6 +20,9 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @CrossOrigin(origins = "*")
 public class LinkController {
+
+    /** Keeps the row offset (page * size) well inside the range a query can take. */
+    private static final int MAX_PAGE = 1_000_000;
 
     private final LinkService linkService;
 
@@ -31,12 +36,12 @@ public class LinkController {
     }
 
     @GetMapping
-    public ResponseEntity<Page<LinkResponse>> listLinks(
+    public ResponseEntity<PageResponse<LinkResponse>> listLinks(
             @RequestParam(required = false) UUID orgId,
             @RequestParam(required = false) String search,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size) {
-        Page<LinkResponse> links = linkService.listOrganizationLinks(orgId, search, page, size);
+            @RequestParam(defaultValue = "0") @Min(0) @Max(MAX_PAGE) int page,
+            @RequestParam(defaultValue = "10") @Min(1) int size) {
+        PageResponse<LinkResponse> links = linkService.listOrganizationLinks(orgId, search, page, size);
         return ResponseEntity.ok(links);
     }
 

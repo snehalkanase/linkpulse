@@ -35,11 +35,9 @@ public class RedirectController {
             throw new GoneException("This link has expired.");
         }
 
-        // Extract client metadata
-        String ip = request.getHeader("X-Forwarded-For");
-        if (ip == null || ip.isBlank()) {
-            ip = request.getRemoteAddr();
-        }
+        // Extract client metadata. Never read X-Forwarded-For here: Tomcat already resolved
+        // the client address from it, and only for trusted proxies (server.forward-headers-strategy).
+        String ip = request.getRemoteAddr();
         String userAgent = request.getHeader("User-Agent");
         String referrer = request.getHeader("Referer");
 

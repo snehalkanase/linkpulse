@@ -36,6 +36,7 @@ refuses to start if any is missing.
 | `SHORT_BASE_URL` | Base URL in front of short codes, e.g. `https://lnkp.ls` |
 | `JWT_SECRET` | Token signing secret, 32+ characters |
 | `PORT` | HTTP port (default 8080) |
+| `SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES` | Optional regex of load-balancer addresses trusted to set `X-Forwarded-For`. Default: private and loopback ranges. Clients' own `X-Forwarded-For` values are never trusted. |
 
 ## Errors
 

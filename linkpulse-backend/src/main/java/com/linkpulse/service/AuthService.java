@@ -14,6 +14,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Locale;
+
 @Service
 @RequiredArgsConstructor
 public class AuthService {
@@ -30,7 +32,7 @@ public class AuthService {
             throw new BadRequestException("Organization code is required.");
         }
         Organization organization = organizationRepository
-                .findByCode(request.getOrganizationCode().trim().toUpperCase())
+                .findByCode(request.getOrganizationCode().trim().toUpperCase(Locale.ROOT))
                 .orElseThrow(() -> new BadRequestException("Invalid organization code"));
 
         if (request.getRole() == null) {

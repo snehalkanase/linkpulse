@@ -3,13 +3,17 @@ package com.linkpulse.identity.service;
 import com.linkpulse.identity.dto.AuthDTOs.AuthResponse;
 import com.linkpulse.identity.dto.AuthDTOs.LoginRequest;
 import com.linkpulse.identity.dto.AuthDTOs.RegisterRequest;
+import com.linkpulse.identity.entity.Role;
 import com.linkpulse.identity.entity.User;
 import com.linkpulse.identity.repository.UserRepository;
 import com.linkpulse.shared.exception.BadRequestException;
 import com.linkpulse.shared.exception.ConflictException;
 import com.linkpulse.shared.exception.UnauthorizedException;
+import com.linkpulse.tenancy.entity.OrgRole;
 import com.linkpulse.tenancy.entity.Organization;
+import com.linkpulse.tenancy.entity.WorkspaceRole;
 import com.linkpulse.tenancy.repository.OrganizationRepository;
+import com.linkpulse.tenancy.service.MembershipService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,6 +26,7 @@ public class AuthService {
 
     private final UserRepository userRepository;
     private final OrganizationRepository organizationRepository;
+    private final MembershipService membershipService;
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
@@ -52,6 +57,12 @@ public class AuthService {
         user.setOrganization(organization);
 
         User savedUser = userRepository.save(user);
+
+        // Same mapping as V5 uses for users who registered before memberships existed.
+        boolean admin = savedUser.getRole() == Role.ADMIN;
+        membershipService.join(organization, savedUser.getId(),
+                admin ? OrgRole.OWNER : OrgRole.MEMBER,
+                admin ? WorkspaceRole.ADMIN : WorkspaceRole.MEMBER);
 
         return AuthResponse.builder()
                 .token("mock-jwt-token-" + savedUser.getId())

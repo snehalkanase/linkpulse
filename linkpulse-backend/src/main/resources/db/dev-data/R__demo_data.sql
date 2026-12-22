@@ -27,6 +27,23 @@ VALUES
      'Demo User', 'user@demo.linkpulse.local', 'demo1234', 'USER', TRUE)
 ON CONFLICT DO NOTHING;
 
+-- Same reason: on a fresh database V5 runs before these users exist.
+INSERT INTO org_members (organization_id, user_id, role)
+VALUES
+    ('00000000-0000-0000-0000-00000000d001', '00000000-0000-0000-0000-00000000d101', 'OWNER'),
+    ('00000000-0000-0000-0000-00000000d001', '00000000-0000-0000-0000-00000000d102', 'MEMBER')
+ON CONFLICT DO NOTHING;
+
+-- The default workspace is looked up because V4 gave it a random id on older databases.
+INSERT INTO memberships (workspace_id, user_id, role)
+SELECT w.id, m.user_id, m.role
+  FROM workspaces w
+ CROSS JOIN (VALUES
+    ('00000000-0000-0000-0000-00000000d101'::uuid, 'ADMIN'),
+    ('00000000-0000-0000-0000-00000000d102'::uuid, 'MEMBER')) AS m (user_id, role)
+ WHERE w.organization_id = '00000000-0000-0000-0000-00000000d001' AND w.slug = 'default'
+ON CONFLICT DO NOTHING;
+
 INSERT INTO links (id, organization_id, created_by, original_url, short_url, title, is_active, expires_at)
 VALUES
     ('00000000-0000-0000-0000-00000000d201', '00000000-0000-0000-0000-00000000d001',

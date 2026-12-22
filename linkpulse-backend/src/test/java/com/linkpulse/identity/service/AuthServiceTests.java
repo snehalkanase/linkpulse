@@ -5,6 +5,7 @@ import com.linkpulse.identity.entity.Role;
 import com.linkpulse.identity.repository.UserRepository;
 import com.linkpulse.tenancy.entity.Organization;
 import com.linkpulse.tenancy.repository.OrganizationRepository;
+import com.linkpulse.tenancy.service.MembershipService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -23,7 +24,8 @@ class AuthServiceTests {
     private final Locale originalLocale = Locale.getDefault();
     private final UserRepository userRepository = mock(UserRepository.class);
     private final OrganizationRepository organizationRepository = mock(OrganizationRepository.class);
-    private final AuthService authService = new AuthService(userRepository, organizationRepository);
+    private final AuthService authService = new AuthService(userRepository, organizationRepository,
+            mock(MembershipService.class));
 
     @AfterEach
     void restoreLocale() {

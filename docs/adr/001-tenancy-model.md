@@ -70,7 +70,7 @@ Applied by new Flyway migrations; V1–V3 are never edited.
 
 1. Create one default workspace per existing organization.
 2. Move `users.organization_id` and `users.role` into `org_members` and `memberships`:
-   - `ADMIN` becomes organization `ADMIN` and workspace `ADMIN`.
+   - `ADMIN` becomes organization `OWNER` and workspace `ADMIN`, so existing organizations have an owner.
    - `USER` becomes organization `MEMBER` and workspace `MEMBER`.
 3. Add `links.workspace_id`: first nullable, then backfilled from the default workspace, then `NOT NULL` with a foreign key.
 

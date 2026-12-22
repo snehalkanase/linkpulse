@@ -1,5 +1,5 @@
 /**
- * Organizations, which own users and links.
+ * Organizations and their workspaces.
  */
 @NamedInterface("entity")
 package com.linkpulse.tenancy.entity;

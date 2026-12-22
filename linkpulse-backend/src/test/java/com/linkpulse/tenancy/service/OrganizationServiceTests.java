@@ -4,6 +4,7 @@ import com.linkpulse.shared.exception.BadRequestException;
 import com.linkpulse.shared.exception.ConflictException;
 import com.linkpulse.tenancy.entity.Organization;
 import com.linkpulse.tenancy.repository.OrganizationRepository;
+import com.linkpulse.tenancy.repository.WorkspaceRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
@@ -21,7 +22,7 @@ import static org.mockito.Mockito.when;
 class OrganizationServiceTests {
 
     private final OrganizationRepository repository = mock(OrganizationRepository.class);
-    private final OrganizationService service = new OrganizationService(repository);
+    private final OrganizationService service = new OrganizationService(repository, mock(WorkspaceRepository.class));
 
     @Test
     void codeIsTrimmedAndUpperCased() {

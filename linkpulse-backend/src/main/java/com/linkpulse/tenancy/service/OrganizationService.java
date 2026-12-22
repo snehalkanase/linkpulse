@@ -3,7 +3,9 @@ package com.linkpulse.tenancy.service;
 import com.linkpulse.shared.exception.BadRequestException;
 import com.linkpulse.shared.exception.ConflictException;
 import com.linkpulse.tenancy.entity.Organization;
+import com.linkpulse.tenancy.entity.Workspace;
 import com.linkpulse.tenancy.repository.OrganizationRepository;
+import com.linkpulse.tenancy.repository.WorkspaceRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -14,9 +16,12 @@ import java.util.Locale;
 public class OrganizationService {
 
     private final OrganizationRepository organizationRepository;
+    private final WorkspaceRepository workspaceRepository;
 
-    public OrganizationService(OrganizationRepository organizationRepository) {
+    public OrganizationService(OrganizationRepository organizationRepository,
+                               WorkspaceRepository workspaceRepository) {
         this.organizationRepository = organizationRepository;
+        this.workspaceRepository = workspaceRepository;
     }
 
     @Transactional
@@ -31,7 +36,9 @@ public class OrganizationService {
             );
         }
 
-        return organizationRepository.save(organization);
+        Organization saved = organizationRepository.save(organization);
+        workspaceRepository.save(Workspace.defaultFor(saved));
+        return saved;
     }
 
     private static String normalizeCode(String code) {

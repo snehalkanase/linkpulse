@@ -13,6 +13,12 @@ INSERT INTO organizations (id, name, code, plan_type)
 VALUES ('00000000-0000-0000-0000-00000000d001', 'Demo Organization', 'DEMO', 'FREE')
 ON CONFLICT DO NOTHING;
 
+-- On a fresh database V4 runs before this organization exists, so its workspace is created here.
+-- On an older one V4 already made it, and the unique (organization_id, slug) skips this insert.
+INSERT INTO workspaces (id, organization_id, name, slug)
+VALUES ('00000000-0000-0000-0000-00000000d011', '00000000-0000-0000-0000-00000000d001', 'Default', 'default')
+ON CONFLICT DO NOTHING;
+
 INSERT INTO users (id, organization_id, name, email, password_hash, role, is_verified)
 VALUES
     ('00000000-0000-0000-0000-00000000d101', '00000000-0000-0000-0000-00000000d001',

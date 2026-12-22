@@ -44,20 +44,23 @@ SELECT w.id, m.user_id, m.role
  WHERE w.organization_id = '00000000-0000-0000-0000-00000000d001' AND w.slug = 'default'
 ON CONFLICT DO NOTHING;
 
-INSERT INTO links (id, organization_id, created_by, original_url, short_url, title, is_active, expires_at)
-VALUES
-    ('00000000-0000-0000-0000-00000000d201', '00000000-0000-0000-0000-00000000d001',
-     '00000000-0000-0000-0000-00000000d101', 'https://spring.io/projects/spring-boot',
-     'demo-spring', 'Spring Boot', TRUE, NULL),
-    ('00000000-0000-0000-0000-00000000d202', '00000000-0000-0000-0000-00000000d001',
-     '00000000-0000-0000-0000-00000000d102', 'https://www.postgresql.org/docs/',
+INSERT INTO links (id, organization_id, workspace_id, created_by, original_url, short_url, title, is_active, expires_at)
+SELECT l.id, w.organization_id, w.id, l.created_by, l.original_url, l.short_url, l.title, l.is_active, l.expires_at
+  FROM workspaces w
+ CROSS JOIN (VALUES
+    ('00000000-0000-0000-0000-00000000d201'::uuid,
+     '00000000-0000-0000-0000-00000000d101'::uuid, 'https://spring.io/projects/spring-boot',
+     'demo-spring', 'Spring Boot', TRUE, NULL::timestamptz),
+    ('00000000-0000-0000-0000-00000000d202'::uuid,
+     '00000000-0000-0000-0000-00000000d102'::uuid, 'https://www.postgresql.org/docs/',
      'demo-pg', 'PostgreSQL docs', TRUE, NULL),
-    ('00000000-0000-0000-0000-00000000d203', '00000000-0000-0000-0000-00000000d001',
-     '00000000-0000-0000-0000-00000000d101', 'https://example.com/old-campaign',
+    ('00000000-0000-0000-0000-00000000d203'::uuid,
+     '00000000-0000-0000-0000-00000000d101'::uuid, 'https://example.com/old-campaign',
      'demo-expired', 'Expired campaign (returns 410)', TRUE, TIMESTAMPTZ '2025-01-01 00:00:00+00'),
-    ('00000000-0000-0000-0000-00000000d204', '00000000-0000-0000-0000-00000000d001',
-     '00000000-0000-0000-0000-00000000d101', 'https://example.com/paused',
-     'demo-paused', 'Paused link (returns 410)', FALSE, NULL)
+    ('00000000-0000-0000-0000-00000000d204'::uuid,
+     '00000000-0000-0000-0000-00000000d101'::uuid, 'https://example.com/paused',
+     'demo-paused', 'Paused link (returns 410)', FALSE, NULL)) AS l (id, created_by, original_url, short_url, title, is_active, expires_at)
+ WHERE w.organization_id = '00000000-0000-0000-0000-00000000d001' AND w.slug = 'default'
 ON CONFLICT DO NOTHING;
 
 -- A few clicks on demo-spring so the analytics endpoints have something to show.

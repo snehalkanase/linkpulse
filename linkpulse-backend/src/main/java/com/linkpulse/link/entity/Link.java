@@ -3,6 +3,7 @@ package com.linkpulse.link.entity;
 import com.linkpulse.identity.entity.User;
 import com.linkpulse.shared.persistence.BaseEntity;
 import com.linkpulse.tenancy.entity.Organization;
+import com.linkpulse.tenancy.entity.Workspace;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -20,6 +21,11 @@ public class Link extends BaseEntity{
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "organization_id")
     private Organization organization;
+
+    /** The tenant this link belongs to. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "workspace_id")
+    private Workspace workspace;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name="domain_id")

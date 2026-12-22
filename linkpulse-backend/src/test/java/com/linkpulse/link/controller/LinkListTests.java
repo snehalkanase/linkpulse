@@ -7,6 +7,7 @@ import com.linkpulse.link.repository.LinkRepository;
 import com.linkpulse.link.service.LinkService;
 import com.linkpulse.shared.config.AppProperties;
 import com.linkpulse.tenancy.repository.OrganizationRepository;
+import com.linkpulse.tenancy.service.WorkspaceService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -59,6 +60,9 @@ class LinkListTests {
 
     @MockitoBean
     private OrganizationRepository organizationRepository;
+
+    @MockitoBean
+    private WorkspaceService workspaceService;
 
     @BeforeEach
     void oneLinkOutOfFortyOne() {

@@ -13,6 +13,7 @@ import com.linkpulse.shared.exception.NotFoundException;
 import com.linkpulse.shared.web.PageResponse;
 import com.linkpulse.tenancy.entity.Organization;
 import com.linkpulse.tenancy.repository.OrganizationRepository;
+import com.linkpulse.tenancy.service.WorkspaceService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -32,6 +33,7 @@ public class LinkService {
     private final LinkRepository linkRepository;
     private final UserRepository userRepository;
     private final OrganizationRepository organizationRepository;
+    private final WorkspaceService workspaceService;
     private final ClickCounter clickCounter;
     private final AppProperties appProperties;
 
@@ -70,6 +72,10 @@ public class LinkService {
         link.setExpiresAt(request.getExpiresAt());
         link.setCreatedBy(user);
         link.setOrganization(org);
+        if (org != null) {
+            // Until requests carry a workspace, every new link goes to the default one.
+            link.setWorkspace(workspaceService.defaultWorkspaceOf(org.getId()));
+        }
 
         Link saved = linkRepository.save(link);
         return mapToResponse(saved, 0L);

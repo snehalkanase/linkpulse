@@ -3,7 +3,8 @@ package com.linkpulse.redirect.controller;
 import com.linkpulse.link.entity.Link;
 import com.linkpulse.link.repository.LinkRepository;
 import com.linkpulse.tenancy.entity.Organization;
-import com.linkpulse.tenancy.repository.OrganizationRepository;
+import com.linkpulse.tenancy.service.OrganizationService;
+import com.linkpulse.tenancy.service.WorkspaceService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -22,7 +23,10 @@ abstract class ClientIpTestSupport {
     private int port;
 
     @Autowired
-    private OrganizationRepository organizationRepository;
+    private OrganizationService organizationService;
+
+    @Autowired
+    private WorkspaceService workspaceService;
 
     @Autowired
     private LinkRepository linkRepository;
@@ -58,10 +62,11 @@ abstract class ClientIpTestSupport {
         Organization org = new Organization();
         org.setName("IP test");
         org.setCode("IP" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
-        organizationRepository.save(org);
+        organizationService.createOrganization(org);
 
         Link link = new Link();
         link.setOrganization(org);
+        link.setWorkspace(workspaceService.defaultWorkspaceOf(org.getId()));
         link.setOriginalUrl("https://example.com");
         link.setShortUrl("ip-" + UUID.randomUUID().toString().substring(0, 8));
         link.setIsActive(true);

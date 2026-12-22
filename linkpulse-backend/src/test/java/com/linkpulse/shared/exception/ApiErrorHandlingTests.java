@@ -2,7 +2,7 @@ package com.linkpulse.shared.exception;
 
 import com.linkpulse.TestcontainersConfiguration;
 import com.linkpulse.tenancy.entity.Organization;
-import com.linkpulse.tenancy.repository.OrganizationRepository;
+import com.linkpulse.tenancy.service.OrganizationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,7 +34,7 @@ class ApiErrorHandlingTests {
     private MockMvc mvc;
 
     @Autowired
-    private OrganizationRepository organizationRepository;
+    private OrganizationService organizationService;
 
     private UUID orgId;
 
@@ -44,7 +44,7 @@ class ApiErrorHandlingTests {
         org.setName("Test Org");
         org.setCode("T" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
         org.setPlanType("FREE");
-        orgId = organizationRepository.save(org).getId();
+        orgId = organizationService.createOrganization(org).getId();
     }
 
     @Test

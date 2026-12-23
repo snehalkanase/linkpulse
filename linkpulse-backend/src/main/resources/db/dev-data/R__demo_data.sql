@@ -6,8 +6,7 @@
 -- Demo logins (org code DEMO):
 --   admin@demo.linkpulse.local / demo1234   (ADMIN)
 --   user@demo.linkpulse.local  / demo1234   (USER)
--- NOTE: passwords are stored as plain text because AuthService does not hash yet.
--- Phase 1 (Spring Security + BCrypt) must replace these with BCrypt hashes.
+-- The hashes below are of that password, made with the encoder in PasswordConfig.
 
 INSERT INTO organizations (id, name, code, plan_type)
 VALUES ('00000000-0000-0000-0000-00000000d001', 'Demo Organization', 'DEMO', 'FREE')
@@ -22,9 +21,13 @@ ON CONFLICT DO NOTHING;
 INSERT INTO users (id, organization_id, name, email, password_hash, role, is_verified)
 VALUES
     ('00000000-0000-0000-0000-00000000d101', '00000000-0000-0000-0000-00000000d001',
-     'Demo Admin', 'admin@demo.linkpulse.local', 'demo1234', 'ADMIN', TRUE),
+     'Demo Admin', 'admin@demo.linkpulse.local',
+     '{argon2}$argon2id$v=19$m=19456,t=2,p=1$ua+Q2zdRSOINFtA3SZAH4Q$/M+izJxMQ43dO5QdJAfaWS8ZsZKFLBiebkJp2loRj9Y',
+     'ADMIN', TRUE),
     ('00000000-0000-0000-0000-00000000d102', '00000000-0000-0000-0000-00000000d001',
-     'Demo User', 'user@demo.linkpulse.local', 'demo1234', 'USER', TRUE)
+     'Demo User', 'user@demo.linkpulse.local',
+     '{argon2}$argon2id$v=19$m=19456,t=2,p=1$cp9Uyxw40i/1ttwBluKlJw$XtmXj6EoU9RDjutC9oToLublltcoqsYgfUBwlv0MdnE',
+     'USER', TRUE)
 ON CONFLICT DO NOTHING;
 
 -- Same reason: on a fresh database V5 runs before these users exist.

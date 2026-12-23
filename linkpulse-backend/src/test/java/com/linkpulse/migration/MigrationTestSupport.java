@@ -58,4 +58,10 @@ abstract class MigrationTestSupport {
         Flyway.configure().dataSource(scratch).locations("classpath:db/migration")
                 .target(version).load().migrate();
     }
+
+    /** All migrations plus the demo data, like the dev profile. */
+    protected void migrateLikeDevProfile() {
+        Flyway.configure().dataSource(scratch).locations("classpath:db/migration", "classpath:db/dev-data")
+                .load().migrate();
+    }
 }

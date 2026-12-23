@@ -8,6 +8,7 @@ import com.linkpulse.tenancy.repository.OrganizationRepository;
 import com.linkpulse.tenancy.service.MembershipService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.Locale;
 import java.util.Optional;
@@ -25,7 +26,7 @@ class AuthServiceTests {
     private final UserRepository userRepository = mock(UserRepository.class);
     private final OrganizationRepository organizationRepository = mock(OrganizationRepository.class);
     private final AuthService authService = new AuthService(userRepository, organizationRepository,
-            mock(MembershipService.class));
+            mock(MembershipService.class), mock(PasswordEncoder.class));
 
     @AfterEach
     void restoreLocale() {

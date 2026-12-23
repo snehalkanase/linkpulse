@@ -33,6 +33,7 @@
 		<spring-boot.run.profiles>dev</spring-boot.run.profiles>
 		<!-- Spring Modulith 1.4.x is the line for Spring Boot 3.5 (2.x needs Boot 4). -->
 		<spring-modulith.version>1.4.14</spring-modulith.version>
+		<bouncycastle.version>1.87</bouncycastle.version>
 	</properties>
 	<dependencyManagement>
 		<dependencies>
@@ -61,6 +62,12 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-security</artifactId>
+		</dependency>
+		<!-- Spring Security's Argon2 password hashing needs this; it isn't in the Spring Boot BOM. -->
+		<dependency>
+			<groupId>org.bouncycastle</groupId>
+			<artifactId>bcprov-jdk18on</artifactId>
+			<version>${bouncycastle.version}</version>
 		</dependency>
 		<dependency>
 			<groupId>org.flywaydb</groupId>

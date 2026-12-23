@@ -42,7 +42,7 @@ class OrganizationCodeTests {
         mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"email":"%s@example.com","password":"password1","name":"M",
-                                 "organizationCode":"%s","role":"USER"}""".formatted(UUID.randomUUID(), code)))
+                                 "organizationCode":"%s"}""".formatted(UUID.randomUUID(), code)))
                 .andExpect(status().isCreated());
     }
 

@@ -42,10 +42,6 @@ public class AuthService {
                 .findByCode(request.getOrganizationCode().trim().toUpperCase(Locale.ROOT))
                 .orElseThrow(() -> new BadRequestException("Invalid organization code"));
 
-        if (request.getRole() == null) {
-            throw new BadRequestException("User Role is required.");
-        }
-
         // org.setCode(orgCode);
         // org.setPlanType("FREE");
         // Organization savedOrg = organizationRepository.save(org);
@@ -54,17 +50,13 @@ public class AuthService {
         user.setEmail(request.getEmail().toLowerCase());
         user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
         user.setName(request.getName());
-        user.setRole(request.getRole());
+        user.setRole(Role.USER); // The code only lets you join; an owner or admin can raise the role later.
         user.setVerified(true);
         user.setOrganization(organization);
 
         User savedUser = userRepository.save(user);
 
-        // Same mapping as V5 uses for users who registered before memberships existed.
-        boolean admin = savedUser.getRole() == Role.ADMIN;
-        membershipService.join(organization, savedUser.getId(),
-                admin ? OrgRole.OWNER : OrgRole.MEMBER,
-                admin ? WorkspaceRole.ADMIN : WorkspaceRole.MEMBER);
+        membershipService.join(organization, savedUser.getId(), OrgRole.MEMBER, WorkspaceRole.MEMBER);
 
         return AuthResponse.builder()
                 .token("mock-jwt-token-" + savedUser.getId())

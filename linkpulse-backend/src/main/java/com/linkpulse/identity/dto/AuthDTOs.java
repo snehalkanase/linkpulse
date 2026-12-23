@@ -3,7 +3,6 @@ package com.linkpulse.identity.dto;
 import com.linkpulse.identity.entity.Role;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -36,9 +35,6 @@ public class AuthDTOs {
         @NotBlank
         @Size(max = 50)
         private String organizationCode;
-
-        @NotNull
-        private Role role;
     }
 
     @Data

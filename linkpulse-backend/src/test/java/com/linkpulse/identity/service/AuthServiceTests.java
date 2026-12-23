@@ -1,7 +1,6 @@
 package com.linkpulse.identity.service;
 
 import com.linkpulse.identity.dto.AuthDTOs.RegisterRequest;
-import com.linkpulse.identity.entity.Role;
 import com.linkpulse.identity.repository.UserRepository;
 import com.linkpulse.tenancy.entity.Organization;
 import com.linkpulse.tenancy.repository.OrganizationRepository;
@@ -45,7 +44,7 @@ class AuthServiceTests {
         when(userRepository.save(any())).then(returnsFirstArg());
 
         authService.register(RegisterRequest.builder().email("a@example.com").password("password1")
-                .name("A").organizationCode(" pilot ").role(Role.USER).build());
+                .name("A").organizationCode(" pilot ").build());
 
         verify(organizationRepository).findByCode("PILOT");
     }

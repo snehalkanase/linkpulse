@@ -74,7 +74,6 @@ class RequestValidationTests {
                 arguments("register", "organizationCode", null),
                 arguments("register", "organizationCode", " "),
                 arguments("register", "organizationCode", "x".repeat(51)),
-                arguments("register", "role", null),
 
                 arguments("createLink", "originalUrl", null),
                 arguments("createLink", "originalUrl", " "),
@@ -128,7 +127,7 @@ class RequestValidationTests {
         return new HashMap<>(switch (operation) {
             case "login" -> Map.of("email", "a@example.com", "password", "pw");
             case "register" -> Map.of("email", "a@example.com", "password", "password1", "name", "A",
-                    "organizationCode", "DEMO", "role", "USER");
+                    "organizationCode", "DEMO");
             case "createLink", "updateLink" -> Map.of("originalUrl", URL, "title", "T");
             default -> throw new IllegalArgumentException(operation);
         });

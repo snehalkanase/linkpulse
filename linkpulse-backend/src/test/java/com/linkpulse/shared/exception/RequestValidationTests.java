@@ -5,12 +5,14 @@ import com.linkpulse.link.controller.LinkController;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.linkpulse.identity.service.AuthService;
 import com.linkpulse.link.service.LinkService;
+import com.linkpulse.shared.config.SecurityConfig;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -31,6 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** Invalid request bodies are refused with 400 and an "errors" entry per field, before any service runs. */
 @WebMvcTest({AuthController.class, LinkController.class})
+@Import(SecurityConfig.class)
 class RequestValidationTests {
 
     private static final String URL = "https://example.com";

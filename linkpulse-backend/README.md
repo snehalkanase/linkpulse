@@ -34,7 +34,7 @@ refuses to start if any is missing.
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | Database connection (dev falls back to the docker-compose defaults) |
 | `APP_BASE_URL` | Public URL of the app / API |
 | `SHORT_BASE_URL` | Base URL in front of short codes, e.g. `https://lnkp.ls` |
-| `JWT_SECRET` | Token signing secret, 32+ characters |
+| `JWT_PRIVATE_KEY` | RSA private key (PEM, 2048+ bits) that signs access tokens; how to create one is in `.env.example`. Line breaks may be written as `\n`. Optional in dev, where a new key is made at every start |
 | `PORT` | HTTP port (default 8080) |
 | `SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES` | Optional regex of load-balancer addresses trusted to set `X-Forwarded-For`. Default: private and loopback ranges. Clients' own `X-Forwarded-For` values are never trusted. |
 

@@ -19,6 +19,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.Optional;
 import java.util.UUID;
 
 /** Refresh tokens (ADR-002): random values that mean nothing by themselves, looked up by their hash. */
@@ -52,13 +53,7 @@ public class RefreshTokenService {
      */
     @Transactional(propagation = Propagation.MANDATORY, noRollbackFor = UnauthorizedException.class)
     public RefreshToken verify(String token) {
-        String hash = hash(token);
-        // Refreshes of one user happen one after the other. Otherwise a token created during the
-        // revocation below could escape it. The token is read after the lock, to see its latest state.
-        RefreshToken stored = refreshTokenRepository.findUserIdByTokenHash(hash)
-                .flatMap(userRepository::findAndLockById)
-                .flatMap(user -> refreshTokenRepository.findByTokenHash(hash))
-                .orElseThrow(RefreshTokenService::sessionEnded);
+        RefreshToken stored = findAndLockUser(token).orElseThrow(RefreshTokenService::sessionEnded);
 
         Instant now = Instant.now();
         if (stored.getRevokedAt() != null) {
@@ -81,6 +76,24 @@ public class RefreshTokenService {
         old.setRevokedAt(Instant.now());
         old.setReplacedBy(replacement.getId());
         return token;
+    }
+
+    /** Logout: ends the session this token belongs to, if there is one. */
+    @Transactional
+    public void endSession(String token) {
+        findAndLockUser(token)
+                .ifPresent(stored -> refreshTokenRepository.revokeFamily(stored.getFamilyId(), Instant.now()));
+    }
+
+    /**
+     * Refreshes and logouts of one user happen one after the other. Otherwise a token created while
+     * its session is being ended could escape. The token is read after the lock, to see its latest state.
+     */
+    private Optional<RefreshToken> findAndLockUser(String token) {
+        String hash = hash(token);
+        return refreshTokenRepository.findUserIdByTokenHash(hash)
+                .flatMap(userRepository::findAndLockById)
+                .flatMap(user -> refreshTokenRepository.findByTokenHash(hash));
     }
 
     /** The same answer in every case, so that it tells a thief nothing. */

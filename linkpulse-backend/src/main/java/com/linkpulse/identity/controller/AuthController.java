@@ -14,6 +14,8 @@ import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Duration;
+
 @RestController
 @RequestMapping(AuthController.PATH)
 @RequiredArgsConstructor
@@ -24,6 +26,7 @@ public class AuthController {
     static final String REFRESH_COOKIE = "refresh_token";
 
     private final AuthService authService;
+    private final RefreshTokenService refreshTokenService;
 
     @PostMapping("/register")
     public ResponseEntity<AuthResponse> register(
@@ -47,18 +50,34 @@ public class AuthController {
         return respond(HttpStatus.OK, authService.refresh(refreshToken, userAgent));
     }
 
+    /** Always succeeds: without a session, the user is already logged out. */
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(@CookieValue(value = REFRESH_COOKIE, defaultValue = "") String refreshToken) {
+        refreshTokenService.endSession(refreshToken);
+        return ResponseEntity.noContent()
+                .header(HttpHeaders.SET_COOKIE, refreshCookie("", Duration.ZERO)) // tells the browser to delete it
+                .build();
+    }
+
     private static ResponseEntity<AuthResponse> respond(HttpStatus status, Session session) {
-        // Page scripts can't read the cookie, other sites can't make the browser send it,
-        // and the browser sends it only to the auth endpoints.
-        ResponseCookie cookie = ResponseCookie.from(REFRESH_COOKIE, session.refreshToken())
+        return ResponseEntity.status(status)
+                .header(HttpHeaders.SET_COOKIE,
+                        refreshCookie(session.refreshToken(), RefreshTokenService.REFRESH_TOKEN_LIFETIME))
+                .body(session.response());
+    }
+
+    /**
+     * Page scripts can't read the cookie, other sites can't make the browser send it, and the
+     * browser sends it only to the auth endpoints.
+     */
+    private static String refreshCookie(String value, Duration maxAge) {
+        return ResponseCookie.from(REFRESH_COOKIE, value)
                 .httpOnly(true)
                 .secure(true)
                 .sameSite("Strict")
                 .path(PATH)
-                .maxAge(RefreshTokenService.REFRESH_TOKEN_LIFETIME)
-                .build();
-        return ResponseEntity.status(status)
-                .header(HttpHeaders.SET_COOKIE, cookie.toString())
-                .body(session.response());
+                .maxAge(maxAge)
+                .build()
+                .toString();
     }
 }

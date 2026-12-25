@@ -13,6 +13,10 @@ import java.util.UUID;
 
 @Repository
 public interface LinkRepository extends BaseRepository<Link, UUID> {
+    /** Instead of findById, which would also find other tenants' links (ADR-001). */
+    Optional<Link> findByIdAndWorkspaceId(UUID id, UUID workspaceId);
+
+    /** Across all workspaces, for the public redirect. */
     Optional<Link> findByShortUrl(String shortUrl);
 
     boolean existsByShortUrl(String shortUrl);

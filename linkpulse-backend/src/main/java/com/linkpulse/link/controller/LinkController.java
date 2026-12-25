@@ -5,6 +5,7 @@ import com.linkpulse.link.dto.LinkResponse;
 import com.linkpulse.link.dto.UpdateLinkRequest;
 import com.linkpulse.link.service.LinkService;
 import com.linkpulse.shared.web.PageResponse;
+import com.linkpulse.tenancy.service.TenantContext;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -45,26 +46,27 @@ public class LinkController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<LinkResponse> getLinkById(@PathVariable UUID id) {
-        LinkResponse response = linkService.getLinkById(id);
+    public ResponseEntity<LinkResponse> getLinkById(@PathVariable UUID id, TenantContext tenant) {
+        LinkResponse response = linkService.getLinkById(id, tenant);
         return ResponseEntity.ok(response);
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<LinkResponse> updateLink(@PathVariable UUID id, @Valid @RequestBody UpdateLinkRequest request) {
-        LinkResponse response = linkService.updateLink(id, request);
+    public ResponseEntity<LinkResponse> updateLink(@PathVariable UUID id, TenantContext tenant,
+                                                   @Valid @RequestBody UpdateLinkRequest request) {
+        LinkResponse response = linkService.updateLink(id, request, tenant);
         return ResponseEntity.ok(response);
     }
 
     @PatchMapping("/{id}/toggle")
-    public ResponseEntity<LinkResponse> toggleLinkActive(@PathVariable UUID id) {
-        LinkResponse response = linkService.toggleLinkActive(id);
+    public ResponseEntity<LinkResponse> toggleLinkActive(@PathVariable UUID id, TenantContext tenant) {
+        LinkResponse response = linkService.toggleLinkActive(id, tenant);
         return ResponseEntity.ok(response);
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteLink(@PathVariable UUID id) {
-        linkService.deleteLink(id);
+    public ResponseEntity<Void> deleteLink(@PathVariable UUID id, TenantContext tenant) {
+        linkService.deleteLink(id, tenant);
         return ResponseEntity.noContent().build();
     }
 }

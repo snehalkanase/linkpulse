@@ -1,16 +1,15 @@
 package com.linkpulse.shared.exception;
 
+import com.linkpulse.TestTenant;
 import com.linkpulse.TestcontainersConfiguration;
-import com.linkpulse.tenancy.entity.Organization;
-import com.linkpulse.tenancy.service.OrganizationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
-import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -29,40 +28,35 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
-@WithMockUser
 class ApiErrorHandlingTests {
 
     @Autowired
     private MockMvc mvc;
 
     @Autowired
-    private OrganizationService organizationService;
+    private ApplicationContext app;
 
-    private UUID orgId;
+    private TestTenant tenant;
 
     @BeforeEach
-    void createOrganization() {
-        Organization org = new Organization();
-        org.setName("Test Org");
-        org.setCode("T" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
-        org.setPlanType("FREE");
-        orgId = organizationService.createOrganization(org).getId();
+    void createTenant() {
+        tenant = TestTenant.create(app);
     }
 
     @Test
     void unknownLinkIdReturns404() throws Exception {
-        expectProblem(mvc.perform(get("/api/v1/links/{id}", UUID.randomUUID())), 404)
+        expectProblem(mvc.perform(get("/api/v1/links/{id}", UUID.randomUUID()).with(tenant)), 404)
                 .andExpect(jsonPath("$.detail", containsString("Link not found")));
     }
 
     @Test
     void malformedIdReturns400() throws Exception {
-        expectProblem(mvc.perform(get("/api/v1/links/not-a-uuid")), 400);
+        expectProblem(mvc.perform(get("/api/v1/links/not-a-uuid").with(tenant)), 400);
     }
 
     @Test
     void malformedJsonReturns400() throws Exception {
-        expectProblem(mvc.perform(post("/api/v1/links").param("orgId", orgId.toString())
+        expectProblem(mvc.perform(post("/api/v1/links").with(tenant).param("orgId", tenant.organizationId().toString())
                 .contentType(MediaType.APPLICATION_JSON).content("{not json")), 400);
     }
 
@@ -80,7 +74,7 @@ class ApiErrorHandlingTests {
     void databaseNotNullViolationReturns400() throws Exception {
         // No orgId: links.organization_id is NOT NULL, so the insert fails in Postgres.
         String body = "{\"originalUrl\":\"https://example.com\",\"customAlias\":\"" + uniqueAlias() + "\"}";
-        expectProblem(mvc.perform(post("/api/v1/links")
+        expectProblem(mvc.perform(post("/api/v1/links").with(tenant)
                 .contentType(MediaType.APPLICATION_JSON).content(body)), 400);
     }
 
@@ -104,7 +98,7 @@ class ApiErrorHandlingTests {
         String alias = uniqueAlias();
         String id = com.jayway.jsonpath.JsonPath.read(
                 createLink(alias).andReturn().getResponse().getContentAsString(), "$.id");
-        mvc.perform(patch("/api/v1/links/{id}/toggle", id)).andExpect(status().isOk());
+        mvc.perform(patch("/api/v1/links/{id}/toggle", id).with(tenant)).andExpect(status().isOk());
 
         expectProblem(mvc.perform(get("/{code}", alias)), 410);
     }
@@ -118,7 +112,7 @@ class ApiErrorHandlingTests {
 
     private ResultActions createLink(String alias) throws Exception {
         String body = "{\"originalUrl\":\"https://example.com\",\"customAlias\":\"" + alias + "\"}";
-        return mvc.perform(post("/api/v1/links").param("orgId", orgId.toString())
+        return mvc.perform(post("/api/v1/links").with(tenant).param("orgId", tenant.organizationId().toString())
                 .contentType(MediaType.APPLICATION_JSON).content(body));
     }
 

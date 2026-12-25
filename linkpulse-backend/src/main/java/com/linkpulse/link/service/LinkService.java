@@ -13,6 +13,7 @@ import com.linkpulse.shared.exception.NotFoundException;
 import com.linkpulse.shared.web.PageResponse;
 import com.linkpulse.tenancy.entity.Organization;
 import com.linkpulse.tenancy.repository.OrganizationRepository;
+import com.linkpulse.tenancy.service.TenantContext;
 import com.linkpulse.tenancy.service.WorkspaceService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -82,9 +83,8 @@ public class LinkService {
     }
 
     @Transactional(readOnly = true)
-    public LinkResponse getLinkById(UUID id) {
-        Link link = linkRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("Link not found with id: " + id));
+    public LinkResponse getLinkById(UUID id, TenantContext tenant) {
+        Link link = findLink(id, tenant);
         long clickCount = clickCounter.countClicks(link.getId());
         return mapToResponse(link, clickCount);
     }
@@ -113,9 +113,8 @@ public class LinkService {
     }
 
     @Transactional
-    public LinkResponse updateLink(UUID id, UpdateLinkRequest request) {
-        Link link = linkRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("Link not found with id: " + id));
+    public LinkResponse updateLink(UUID id, UpdateLinkRequest request, TenantContext tenant) {
+        Link link = findLink(id, tenant);
 
         if (request.getOriginalUrl() != null) {
             link.setOriginalUrl(request.getOriginalUrl());
@@ -136,9 +135,8 @@ public class LinkService {
     }
 
     @Transactional
-    public LinkResponse toggleLinkActive(UUID id) {
-        Link link = linkRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("Link not found with id: " + id));
+    public LinkResponse toggleLinkActive(UUID id, TenantContext tenant) {
+        Link link = findLink(id, tenant);
         link.setIsActive(!Boolean.TRUE.equals(link.getIsActive()));
         Link updated = linkRepository.save(link);
         long clickCount = clickCounter.countClicks(updated.getId());
@@ -146,11 +144,14 @@ public class LinkService {
     }
 
     @Transactional
-    public void deleteLink(UUID id) {
-        if (!linkRepository.existsById(id)) {
-            throw new NotFoundException("Link not found with id: " + id);
-        }
-        linkRepository.deleteById(id);
+    public void deleteLink(UUID id, TenantContext tenant) {
+        linkRepository.delete(findLink(id, tenant));
+    }
+
+    /** A link in another workspace gets the same 404 as one that doesn't exist. */
+    private Link findLink(UUID id, TenantContext tenant) {
+        return linkRepository.findByIdAndWorkspaceId(id, tenant.workspaceId())
+                .orElseThrow(() -> new NotFoundException("Link not found with id: " + id));
     }
 
     /** The URL itself, cut to fit the title column. */

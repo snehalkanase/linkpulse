@@ -21,7 +21,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -35,6 +34,7 @@ import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -43,7 +43,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** Invalid request bodies are refused with 400 and an "errors" entry per field, before any service runs. */
 @WebMvcTest({AuthController.class, LinkController.class})
 @Import(SecurityConfig.class)
-@WithMockUser
 class RequestValidationTests {
 
     private static final String URL = "https://example.com";
@@ -168,6 +167,8 @@ class RequestValidationTests {
             default -> throw new IllegalArgumentException(operation);
         };
         return mvc.perform(request(method, path)
+                .with(jwt().jwt(token -> token.subject(UUID.randomUUID().toString())))
+                .header("X-Workspace-Id", UUID.randomUUID())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(body)));
     }

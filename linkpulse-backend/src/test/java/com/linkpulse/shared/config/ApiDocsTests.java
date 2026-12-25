@@ -1,6 +1,11 @@
 package com.linkpulse.shared.config;
 
+import com.linkpulse.link.controller.LinkController;
+import com.linkpulse.link.service.LinkService;
 import com.linkpulse.shared.exception.GlobalExceptionHandler;
+import com.linkpulse.tenancy.controller.TenantContextDocs;
+import com.linkpulse.tenancy.controller.TenantContextResolver;
+import com.linkpulse.tenancy.service.MembershipService;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -18,6 +23,8 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -35,12 +42,19 @@ class ApiDocsTests {
     /** Deliberately without @Configuration: the main app would find it and lose its database too. */
     @EnableAutoConfiguration(exclude = {
             DataSourceAutoConfiguration.class, HibernateJpaAutoConfiguration.class, FlywayAutoConfiguration.class})
-    @Import({SecurityConfig.class, GlobalExceptionHandler.class})
+    @Import({SecurityConfig.class, GlobalExceptionHandler.class, LinkController.class,
+            TenantContextResolver.class, TenantContextDocs.class})
     static class App {
     }
 
     @MockitoBean
     private JwtDecoder jwtDecoder;
+
+    @MockitoBean
+    private MembershipService membershipService;
+
+    @MockitoBean
+    private LinkService linkService;
 
     @Nested
     @ActiveProfiles("dev")
@@ -52,6 +66,17 @@ class ApiDocsTests {
             mvc.perform(get("/v3/api-docs/swagger-config")).andExpect(status().isOk());
             mvc.perform(get("/swagger-ui.html")).andExpect(status().isFound());
             mvc.perform(get("/swagger-ui/index.html")).andExpect(status().isOk());
+        }
+
+        /** The frontend's types are generated from the docs. */
+        @Test
+        void docsAskForTheWorkspaceHeaderInsteadOfATenant(@Autowired MockMvc mvc) throws Exception {
+            String getLink = "$.paths['/api/v1/links/{id}'].get.parameters";
+            mvc.perform(get("/v3/api-docs"))
+                    .andExpect(jsonPath(getLink + "[*].name", containsInAnyOrder("id", "X-Workspace-Id")))
+                    .andExpect(jsonPath(getLink + "[?(@.in == 'header' && @.required == true)].name",
+                            contains("X-Workspace-Id")))
+                    .andExpect(jsonPath("$.components.schemas.TenantContext").doesNotExist());
         }
     }
 

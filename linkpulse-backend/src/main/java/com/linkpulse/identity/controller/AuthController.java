@@ -3,9 +3,11 @@ package com.linkpulse.identity.controller;
 import com.linkpulse.identity.dto.AuthDTOs.AuthResponse;
 import com.linkpulse.identity.dto.AuthDTOs.LoginRequest;
 import com.linkpulse.identity.dto.AuthDTOs.RegisterRequest;
+import com.linkpulse.identity.service.AuthRateLimiter;
 import com.linkpulse.identity.service.AuthService;
 import com.linkpulse.identity.service.RefreshTokenService;
 import com.linkpulse.identity.service.Session;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
@@ -26,18 +28,23 @@ public class AuthController {
 
     private final AuthService authService;
     private final RefreshTokenService refreshTokenService;
+    private final AuthRateLimiter rateLimiter;
 
     @PostMapping("/register")
     public ResponseEntity<AuthResponse> register(
             @Valid @RequestBody RegisterRequest request,
-            @RequestHeader(value = HttpHeaders.USER_AGENT, required = false) String userAgent) {
+            @RequestHeader(value = HttpHeaders.USER_AGENT, required = false) String userAgent,
+            HttpServletRequest http) {
+        rateLimiter.check("register", http.getRemoteAddr(), request.getEmail());
         return respond(HttpStatus.CREATED, authService.register(request, userAgent));
     }
 
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(
             @Valid @RequestBody LoginRequest request,
-            @RequestHeader(value = HttpHeaders.USER_AGENT, required = false) String userAgent) {
+            @RequestHeader(value = HttpHeaders.USER_AGENT, required = false) String userAgent,
+            HttpServletRequest http) {
+        rateLimiter.check("login", http.getRemoteAddr(), request.getEmail());
         return respond(HttpStatus.OK, authService.login(request, userAgent));
     }
 

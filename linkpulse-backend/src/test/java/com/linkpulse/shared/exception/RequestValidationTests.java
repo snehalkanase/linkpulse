@@ -4,6 +4,7 @@ import com.linkpulse.identity.controller.AuthController;
 import com.linkpulse.link.controller.LinkController;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.linkpulse.identity.dto.AuthDTOs.AuthResponse;
+import com.linkpulse.identity.service.AuthRateLimiter;
 import com.linkpulse.identity.service.AuthService;
 import com.linkpulse.identity.service.RefreshTokenService;
 import com.linkpulse.identity.service.Session;
@@ -54,6 +55,9 @@ class RequestValidationTests {
 
     @MockitoBean
     private AuthService authService;
+
+    @MockitoBean
+    private AuthRateLimiter rateLimiter;
 
     @MockitoBean
     private RefreshTokenService refreshTokenService;

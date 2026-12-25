@@ -24,6 +24,7 @@ public class CorsConfig {
         webApp.setAllowedOrigins(List.of(properties.webOrigin()));
         webApp.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE"));
         webApp.setAllowedHeaders(List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE));
+        webApp.setExposedHeaders(List.of(HttpHeaders.RETRY_AFTER)); // how long to wait after a 429
         webApp.setAllowCredentials(true); // the refresh cookie
         webApp.setMaxAge(Duration.ofHours(1)); // how long browsers remember this answer
 

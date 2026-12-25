@@ -50,7 +50,9 @@ class CorsTests {
     void theWebAppCanReadErrors() throws Exception {
         mvc.perform(get("/api/v1/links").header("Origin", WEB_APP))
                 .andExpect(status().isUnauthorized())
-                .andExpect(header().string("Access-Control-Allow-Origin", WEB_APP));
+                .andExpect(header().string("Access-Control-Allow-Origin", WEB_APP))
+                // How long to wait after too many logins; browsers hide it from scripts unless we say so.
+                .andExpect(header().string("Access-Control-Expose-Headers", containsString("Retry-After")));
     }
 
     @ParameterizedTest

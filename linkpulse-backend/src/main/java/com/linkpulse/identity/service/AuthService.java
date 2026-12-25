@@ -15,16 +15,15 @@ import com.linkpulse.tenancy.entity.Organization;
 import com.linkpulse.tenancy.entity.WorkspaceRole;
 import com.linkpulse.tenancy.repository.OrganizationRepository;
 import com.linkpulse.tenancy.service.MembershipService;
-import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
-@RequiredArgsConstructor
 public class AuthService {
 
     private final UserRepository userRepository;
@@ -33,6 +32,21 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
     private final RefreshTokenService refreshTokenService;
+
+    /** Checked when the email is unknown, so that the answer takes as long as for a wrong password. */
+    private final String nobodysPasswordHash;
+
+    public AuthService(UserRepository userRepository, OrganizationRepository organizationRepository,
+                       MembershipService membershipService, PasswordEncoder passwordEncoder,
+                       TokenService tokenService, RefreshTokenService refreshTokenService) {
+        this.userRepository = userRepository;
+        this.organizationRepository = organizationRepository;
+        this.membershipService = membershipService;
+        this.passwordEncoder = passwordEncoder;
+        this.tokenService = tokenService;
+        this.refreshTokenService = refreshTokenService;
+        this.nobodysPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
+    }
 
     @Transactional
     public Session register(RegisterRequest request, String userAgent) {
@@ -67,12 +81,13 @@ public class AuthService {
 
     @Transactional
     public Session login(LoginRequest request, String userAgent) {
-        User user = userRepository.findByEmail(request.getEmail().trim().toLowerCase())
-                .orElseThrow(() -> new UnauthorizedException("Invalid email or password"));
-
-        if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
+        Optional<User> found = userRepository.findByEmail(request.getEmail().trim().toLowerCase());
+        String hash = found.map(User::getPasswordHash).orElse(nobodysPasswordHash);
+        boolean passwordMatches = passwordEncoder.matches(request.getPassword(), hash);
+        if (found.isEmpty() || !passwordMatches) {
             throw new UnauthorizedException("Invalid email or password");
         }
+        User user = found.get();
         // Only now is the password known, so this is the moment to replace a bcrypt or weaker hash.
         if (passwordEncoder.upgradeEncoding(user.getPasswordHash())) {
             user.setPasswordHash(passwordEncoder.encode(request.getPassword()));

@@ -34,6 +34,7 @@
 		<!-- Spring Modulith 1.4.x is the line for Spring Boot 3.5 (2.x needs Boot 4). -->
 		<spring-modulith.version>1.4.14</spring-modulith.version>
 		<bouncycastle.version>1.87</bouncycastle.version>
+		<bucket4j.version>8.23.0</bucket4j.version>
 	</properties>
 	<dependencyManagement>
 		<dependencies>
@@ -72,6 +73,16 @@
 			<groupId>org.bouncycastle</groupId>
 			<artifactId>bcprov-jdk18on</artifactId>
 			<version>${bouncycastle.version}</version>
+		</dependency>
+		<!-- Rate limits: Bucket4j counts the attempts, Caffeine keeps the counters and drops old ones -->
+		<dependency>
+			<groupId>com.bucket4j</groupId>
+			<artifactId>bucket4j_jdk17-core</artifactId>
+			<version>${bucket4j.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>com.github.ben-manes.caffeine</groupId>
+			<artifactId>caffeine</artifactId>
 		</dependency>
 		<dependency>
 			<groupId>org.flywaydb</groupId>

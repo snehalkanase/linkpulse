@@ -4,5 +4,9 @@ package com.linkpulse.tenancy.entity;
 public enum OrgRole {
     OWNER,
     ADMIN,
-    MEMBER
+    MEMBER;
+
+    public boolean isAdminOfEveryWorkspace() {
+        return this == OWNER || this == ADMIN;
+    }
 }

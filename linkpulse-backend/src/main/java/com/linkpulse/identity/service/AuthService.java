@@ -9,7 +9,6 @@ import com.linkpulse.identity.entity.User;
 import com.linkpulse.identity.repository.UserRepository;
 import com.linkpulse.shared.exception.BadRequestException;
 import com.linkpulse.shared.exception.ConflictException;
-import com.linkpulse.shared.exception.ForbiddenException;
 import com.linkpulse.shared.exception.UnauthorizedException;
 import com.linkpulse.tenancy.entity.OrgRole;
 import com.linkpulse.tenancy.entity.Organization;
@@ -93,8 +92,7 @@ public class AuthService {
     }
 
     private OrgRole currentRole(User user) {
-        return membershipService.orgRoleOf(user.getOrganization().getId(), user.getId())
-                .orElseThrow(() -> new ForbiddenException("You are no longer a member of this organization."));
+        return membershipService.requireOrgRole(user.getOrganization().getId(), user.getId());
     }
 
     /** Every login is its own session, so ending one leaves the user's other devices signed in. */

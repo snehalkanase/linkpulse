@@ -2,10 +2,19 @@ package com.linkpulse.tenancy.repository;
 
 import com.linkpulse.shared.persistence.BaseRepository;
 import com.linkpulse.tenancy.entity.Membership;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.UUID;
 
 @Repository
 public interface MembershipRepository extends BaseRepository<Membership, UUID> {
+
+    /** With their workspaces, in one query. */
+    @Query("""
+            select m from Membership m join fetch m.workspace w
+            where w.organization.id = :organizationId and m.userId = :userId
+            order by w.name""")
+    List<Membership> findInOrganization(UUID organizationId, UUID userId);
 }

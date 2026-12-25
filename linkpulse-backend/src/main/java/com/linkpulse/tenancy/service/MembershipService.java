@@ -1,5 +1,6 @@
 package com.linkpulse.tenancy.service;
 
+import com.linkpulse.shared.exception.ForbiddenException;
 import com.linkpulse.tenancy.entity.Membership;
 import com.linkpulse.tenancy.entity.OrgMember;
 import com.linkpulse.tenancy.entity.OrgRole;
@@ -8,11 +9,12 @@ import com.linkpulse.tenancy.entity.Workspace;
 import com.linkpulse.tenancy.entity.WorkspaceRole;
 import com.linkpulse.tenancy.repository.MembershipRepository;
 import com.linkpulse.tenancy.repository.OrgMemberRepository;
+import com.linkpulse.tenancy.repository.WorkspaceRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Optional;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -22,11 +24,30 @@ public class MembershipService {
     private final WorkspaceService workspaceService;
     private final OrgMemberRepository orgMemberRepository;
     private final MembershipRepository membershipRepository;
+    private final WorkspaceRepository workspaceRepository;
 
-    /** The user's role in the organization, or empty if they are not (or no longer) a member. */
+    /** The user's role in the organization. Someone who was removed from it gets a 403. */
     @Transactional(readOnly = true)
-    public Optional<OrgRole> orgRoleOf(UUID organizationId, UUID userId) {
-        return orgMemberRepository.findByOrganizationIdAndUserId(organizationId, userId).map(OrgMember::getRole);
+    public OrgRole requireOrgRole(UUID organizationId, UUID userId) {
+        return orgMemberRepository.findByOrganizationIdAndUserId(organizationId, userId)
+                .map(OrgMember::getRole)
+                .orElseThrow(() -> new ForbiddenException("You are no longer a member of this organization."));
+    }
+
+    /**
+     * The workspaces the user can use, by name. Organization owners and admins act as ADMIN in all
+     * of them, even without a membership (ADR-001).
+     */
+    @Transactional(readOnly = true)
+    public List<WorkspaceAccess> workspacesOf(UUID organizationId, UUID userId, OrgRole orgRole) {
+        if (orgRole.isAdminOfEveryWorkspace()) {
+            return workspaceRepository.findByOrganizationIdOrderByName(organizationId).stream()
+                    .map(workspace -> WorkspaceAccess.of(workspace, WorkspaceRole.ADMIN))
+                    .toList();
+        }
+        return membershipRepository.findInOrganization(organizationId, userId).stream()
+                .map(membership -> WorkspaceAccess.of(membership.getWorkspace(), membership.getRole()))
+                .toList();
     }
 
     /** Adds the user to the organization and to its default workspace. */

@@ -8,6 +8,7 @@ import com.linkpulse.identity.entity.User;
 import com.linkpulse.identity.repository.UserRepository;
 import com.linkpulse.shared.exception.BadRequestException;
 import com.linkpulse.shared.exception.ConflictException;
+import com.linkpulse.shared.exception.ForbiddenException;
 import com.linkpulse.shared.exception.UnauthorizedException;
 import com.linkpulse.tenancy.entity.OrgRole;
 import com.linkpulse.tenancy.entity.Organization;
@@ -20,6 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Locale;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -29,6 +31,7 @@ public class AuthService {
     private final OrganizationRepository organizationRepository;
     private final MembershipService membershipService;
     private final PasswordEncoder passwordEncoder;
+    private final TokenService tokenService;
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
@@ -58,15 +61,7 @@ public class AuthService {
 
         membershipService.join(organization, savedUser.getId(), OrgRole.MEMBER, WorkspaceRole.MEMBER);
 
-        return AuthResponse.builder()
-                .token("mock-jwt-token-" + savedUser.getId())
-                .userId(savedUser.getId())
-                .email(savedUser.getEmail())
-                .name(savedUser.getName())
-                .role(savedUser.getRole())
-                .organizationId(organization.getId())
-                .organizationName(organization.getName())
-                .build();
+        return startSession(savedUser, organization, OrgRole.MEMBER);
     }
 
     @Transactional
@@ -82,16 +77,24 @@ public class AuthService {
             user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
         }
 
-        Organization org = user.getOrganization();
+        Organization organization = user.getOrganization();
+        OrgRole role = membershipService.orgRoleOf(organization.getId(), user.getId())
+                .orElseThrow(() -> new ForbiddenException("You are no longer a member of this organization."));
 
+        return startSession(user, organization, role);
+    }
+
+    /** Every login is its own session, so ending one leaves the user's other devices signed in. */
+    private AuthResponse startSession(User user, Organization organization, OrgRole role) {
+        UUID sessionId = UUID.randomUUID();
         return AuthResponse.builder()
-                .token("mock-jwt-token-" + user.getId())
+                .token(tokenService.issueAccessToken(user.getId(), sessionId, organization.getId(), role))
                 .userId(user.getId())
                 .email(user.getEmail())
                 .name(user.getName())
                 .role(user.getRole())
-                .organizationId(org != null ? org.getId() : null)
-                .organizationName(org != null ? org.getName() : "Default Org")
+                .organizationId(organization.getId())
+                .organizationName(organization.getName())
                 .build();
     }
 }

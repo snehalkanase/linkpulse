@@ -12,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -21,6 +22,12 @@ public class MembershipService {
     private final WorkspaceService workspaceService;
     private final OrgMemberRepository orgMemberRepository;
     private final MembershipRepository membershipRepository;
+
+    /** The user's role in the organization, or empty if they are not (or no longer) a member. */
+    @Transactional(readOnly = true)
+    public Optional<OrgRole> orgRoleOf(UUID organizationId, UUID userId) {
+        return orgMemberRepository.findByOrganizationIdAndUserId(organizationId, userId).map(OrgMember::getRole);
+    }
 
     /** Adds the user to the organization and to its default workspace. */
     @Transactional

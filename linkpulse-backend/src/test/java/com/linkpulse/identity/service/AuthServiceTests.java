@@ -25,7 +25,7 @@ class AuthServiceTests {
     private final UserRepository userRepository = mock(UserRepository.class);
     private final OrganizationRepository organizationRepository = mock(OrganizationRepository.class);
     private final AuthService authService = new AuthService(userRepository, organizationRepository,
-            mock(MembershipService.class), mock(PasswordEncoder.class));
+            mock(MembershipService.class), mock(PasswordEncoder.class), mock(TokenService.class));
 
     @AfterEach
     void restoreLocale() {

@@ -4,29 +4,53 @@ import com.linkpulse.identity.dto.AuthDTOs.AuthResponse;
 import com.linkpulse.identity.dto.AuthDTOs.LoginRequest;
 import com.linkpulse.identity.dto.AuthDTOs.RegisterRequest;
 import com.linkpulse.identity.service.AuthService;
+import com.linkpulse.identity.service.RefreshTokenService;
+import com.linkpulse.identity.service.Session;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/api/v1/auth")
+@RequestMapping(AuthController.PATH)
 @RequiredArgsConstructor
 @CrossOrigin(origins = "*")
 public class AuthController {
 
+    static final String PATH = "/api/v1/auth";
+    static final String REFRESH_COOKIE = "refresh_token";
+
     private final AuthService authService;
 
     @PostMapping("/register")
-    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
-        AuthResponse response = authService.register(request);
-        return new ResponseEntity<>(response, HttpStatus.CREATED);
+    public ResponseEntity<AuthResponse> register(
+            @Valid @RequestBody RegisterRequest request,
+            @RequestHeader(value = HttpHeaders.USER_AGENT, required = false) String userAgent) {
+        return respond(HttpStatus.CREATED, authService.register(request, userAgent));
     }
 
     @PostMapping("/login")
-    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
-        AuthResponse response = authService.login(request);
-        return ResponseEntity.ok(response);
+    public ResponseEntity<AuthResponse> login(
+            @Valid @RequestBody LoginRequest request,
+            @RequestHeader(value = HttpHeaders.USER_AGENT, required = false) String userAgent) {
+        return respond(HttpStatus.OK, authService.login(request, userAgent));
+    }
+
+    private static ResponseEntity<AuthResponse> respond(HttpStatus status, Session session) {
+        // Page scripts can't read the cookie, other sites can't make the browser send it,
+        // and the browser sends it only to the auth endpoints.
+        ResponseCookie cookie = ResponseCookie.from(REFRESH_COOKIE, session.refreshToken())
+                .httpOnly(true)
+                .secure(true)
+                .sameSite("Strict")
+                .path(PATH)
+                .maxAge(RefreshTokenService.REFRESH_TOKEN_LIFETIME)
+                .build();
+        return ResponseEntity.status(status)
+                .header(HttpHeaders.SET_COOKIE, cookie.toString())
+                .body(session.response());
     }
 }

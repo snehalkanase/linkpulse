@@ -25,7 +25,8 @@ class AuthServiceTests {
     private final UserRepository userRepository = mock(UserRepository.class);
     private final OrganizationRepository organizationRepository = mock(OrganizationRepository.class);
     private final AuthService authService = new AuthService(userRepository, organizationRepository,
-            mock(MembershipService.class), mock(PasswordEncoder.class), mock(TokenService.class));
+            mock(MembershipService.class), mock(PasswordEncoder.class), mock(TokenService.class),
+            mock(RefreshTokenService.class));
 
     @AfterEach
     void restoreLocale() {
@@ -44,7 +45,7 @@ class AuthServiceTests {
         when(userRepository.save(any())).then(returnsFirstArg());
 
         authService.register(RegisterRequest.builder().email("a@example.com").password("password1")
-                .name("A").organizationCode(" pilot ").build());
+                .name("A").organizationCode(" pilot ").build(), null);
 
         verify(organizationRepository).findByCode("PILOT");
     }

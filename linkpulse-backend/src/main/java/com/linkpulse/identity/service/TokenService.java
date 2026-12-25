@@ -31,7 +31,7 @@ public class TokenService {
     }
 
     /**
-     * @param sessionId the login this token belongs to; it will be the refresh-token family
+     * @param sessionId the login this token belongs to; the refresh-token family
      * @param role      only a hint for clients. What the user may do is checked against the
      *                  memberships in the database, so a removed member loses access at once
      */

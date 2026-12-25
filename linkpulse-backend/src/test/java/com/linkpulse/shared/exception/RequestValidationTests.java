@@ -3,7 +3,9 @@ package com.linkpulse.shared.exception;
 import com.linkpulse.identity.controller.AuthController;
 import com.linkpulse.link.controller.LinkController;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.linkpulse.identity.dto.AuthDTOs.AuthResponse;
 import com.linkpulse.identity.service.AuthService;
+import com.linkpulse.identity.service.Session;
 import com.linkpulse.link.service.LinkService;
 import com.linkpulse.shared.config.SecurityConfig;
 import org.junit.jupiter.api.Test;
@@ -26,7 +28,9 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.params.provider.Arguments.arguments;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -115,6 +119,10 @@ class RequestValidationTests {
 
     @Test
     void validBodiesAreAccepted() throws Exception {
+        Session session = new Session(new AuthResponse(), "token");
+        when(authService.login(any(), any())).thenReturn(session);
+        when(authService.register(any(), any())).thenReturn(session);
+
         send("login", validBody("login")).andExpect(status().isOk());
         send("register", validBody("register")).andExpect(status().isCreated());
         send("createLink", validBody("createLink")).andExpect(status().isCreated());

@@ -44,7 +44,7 @@ class PasswordHashingTests {
         org.setCode("PW" + UUID.randomUUID().toString().substring(0, 8));
         organizationService.createOrganization(org);
         authService.register(RegisterRequest.builder().email(email).password(PASSWORD).name("P")
-                .organizationCode(org.getCode()).build());
+                .organizationCode(org.getCode()).build(), null);
     }
 
     @Test
@@ -94,7 +94,8 @@ class PasswordHashingTests {
     }
 
     private String login(String password) {
-        return authService.login(LoginRequest.builder().email(email).password(password).build()).getEmail();
+        return authService.login(LoginRequest.builder().email(email).password(password).build(), null)
+                .response().getEmail();
     }
 
     private void assertRefused(String password) {

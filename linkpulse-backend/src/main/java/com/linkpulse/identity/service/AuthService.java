@@ -32,9 +32,10 @@ public class AuthService {
     private final MembershipService membershipService;
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
+    private final RefreshTokenService refreshTokenService;
 
     @Transactional
-    public AuthResponse register(RegisterRequest request) {
+    public Session register(RegisterRequest request, String userAgent) {
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new ConflictException("User with email '" + request.getEmail() + "' already exists.");
         }
@@ -61,11 +62,11 @@ public class AuthService {
 
         membershipService.join(organization, savedUser.getId(), OrgRole.MEMBER, WorkspaceRole.MEMBER);
 
-        return startSession(savedUser, organization, OrgRole.MEMBER);
+        return startSession(savedUser, organization, OrgRole.MEMBER, userAgent);
     }
 
     @Transactional
-    public AuthResponse login(LoginRequest request) {
+    public Session login(LoginRequest request, String userAgent) {
         User user = userRepository.findByEmail(request.getEmail().trim().toLowerCase())
                 .orElseThrow(() -> new UnauthorizedException("Invalid email or password"));
 
@@ -81,13 +82,13 @@ public class AuthService {
         OrgRole role = membershipService.orgRoleOf(organization.getId(), user.getId())
                 .orElseThrow(() -> new ForbiddenException("You are no longer a member of this organization."));
 
-        return startSession(user, organization, role);
+        return startSession(user, organization, role, userAgent);
     }
 
     /** Every login is its own session, so ending one leaves the user's other devices signed in. */
-    private AuthResponse startSession(User user, Organization organization, OrgRole role) {
+    private Session startSession(User user, Organization organization, OrgRole role, String userAgent) {
         UUID sessionId = UUID.randomUUID();
-        return AuthResponse.builder()
+        AuthResponse response = AuthResponse.builder()
                 .token(tokenService.issueAccessToken(user.getId(), sessionId, organization.getId(), role))
                 .userId(user.getId())
                 .email(user.getEmail())
@@ -96,5 +97,6 @@ public class AuthService {
                 .organizationId(organization.getId())
                 .organizationName(organization.getName())
                 .build();
+        return new Session(response, refreshTokenService.issue(user, sessionId, userAgent));
     }
 }

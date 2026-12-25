@@ -10,6 +10,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
+import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 
 import java.security.GeneralSecurityException;
 import java.security.KeyFactory;
@@ -50,6 +53,14 @@ public class JwtKeyConfig {
                 .algorithm(JWSAlgorithm.RS256)
                 .keyIDFromThumbprint(true)
                 .generate();
+    }
+
+    /** Accepts only RS256 tokens signed with our key that haven't expired (allowing 60 seconds of clock difference). */
+    @Bean
+    public JwtDecoder jwtDecoder(RSAKey jwtSigningKey) throws JOSEException {
+        return NimbusJwtDecoder.withPublicKey(jwtSigningKey.toRSAPublicKey())
+                .signatureAlgorithm(SignatureAlgorithm.RS256)
+                .build();
     }
 
     /** Only the private key is configured: it contains the public one, so the two can't be mixed up. */

@@ -9,6 +9,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -32,6 +34,7 @@ import java.util.Map;
  *   <li>Bean-validation failures: 400 with an {@code errors} map per field or parameter</li>
  *   <li>Database constraint violations: 409 (unique/foreign key) or 400 (not-null/check)</li>
  *   <li>Database unreachable: 503</li>
+ *   <li>Spring Security refusals: left to Spring Security (401 or 403, see SecurityErrorHandler)</li>
  *   <li>Anything else: 500, logged with its stack trace, no internals sent to the client</li>
  * </ul>
  */
@@ -66,6 +69,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         log.error("Database unavailable", ex);
         return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
                 "The service is temporarily unavailable. Please try again shortly.");
+    }
+
+    /** Only Spring Security knows whether the caller is logged in, so whether this is a 401 or a 403. */
+    @ExceptionHandler({AccessDeniedException.class, AuthenticationException.class})
+    public void leaveToSpringSecurity(RuntimeException ex) {
+        throw ex;
     }
 
     @ExceptionHandler(Exception.class)

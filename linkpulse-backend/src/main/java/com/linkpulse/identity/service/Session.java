@@ -3,7 +3,7 @@ package com.linkpulse.identity.service;
 import com.linkpulse.identity.dto.AuthDTOs.AuthResponse;
 
 /**
- * A login that succeeded.
+ * A session that was started or continued.
  *
  * @param response     the response body
  * @param refreshToken belongs in the HttpOnly cookie only, which is why it isn't part of the response

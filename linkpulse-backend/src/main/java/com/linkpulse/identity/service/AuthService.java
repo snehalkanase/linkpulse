@@ -3,6 +3,7 @@ package com.linkpulse.identity.service;
 import com.linkpulse.identity.dto.AuthDTOs.AuthResponse;
 import com.linkpulse.identity.dto.AuthDTOs.LoginRequest;
 import com.linkpulse.identity.dto.AuthDTOs.RegisterRequest;
+import com.linkpulse.identity.entity.RefreshToken;
 import com.linkpulse.identity.entity.Role;
 import com.linkpulse.identity.entity.User;
 import com.linkpulse.identity.repository.UserRepository;
@@ -78,16 +79,32 @@ public class AuthService {
             user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
         }
 
-        Organization organization = user.getOrganization();
-        OrgRole role = membershipService.orgRoleOf(organization.getId(), user.getId())
-                .orElseThrow(() -> new ForbiddenException("You are no longer a member of this organization."));
+        return startSession(user, user.getOrganization(), currentRole(user), userAgent);
+    }
 
-        return startSession(user, organization, role, userAgent);
+    /** Continues a session: the refresh token is replaced, and the new access token has the current role. */
+    @Transactional(noRollbackFor = UnauthorizedException.class) // see RefreshTokenService.verify
+    public Session refresh(String refreshToken, String userAgent) {
+        RefreshToken current = refreshTokenService.verify(refreshToken);
+        User user = current.getUser();
+        OrgRole role = currentRole(user);
+        String replacement = refreshTokenService.replace(current, userAgent);
+        return session(user, user.getOrganization(), role, current.getFamilyId(), replacement);
+    }
+
+    private OrgRole currentRole(User user) {
+        return membershipService.orgRoleOf(user.getOrganization().getId(), user.getId())
+                .orElseThrow(() -> new ForbiddenException("You are no longer a member of this organization."));
     }
 
     /** Every login is its own session, so ending one leaves the user's other devices signed in. */
     private Session startSession(User user, Organization organization, OrgRole role, String userAgent) {
         UUID sessionId = UUID.randomUUID();
+        String refreshToken = refreshTokenService.issue(user, sessionId, userAgent);
+        return session(user, organization, role, sessionId, refreshToken);
+    }
+
+    private Session session(User user, Organization organization, OrgRole role, UUID sessionId, String refreshToken) {
         AuthResponse response = AuthResponse.builder()
                 .token(tokenService.issueAccessToken(user.getId(), sessionId, organization.getId(), role))
                 .userId(user.getId())
@@ -97,6 +114,6 @@ public class AuthService {
                 .organizationId(organization.getId())
                 .organizationName(organization.getName())
                 .build();
-        return new Session(response, refreshTokenService.issue(user, sessionId, userAgent));
+        return new Session(response, refreshToken);
     }
 }

@@ -33,6 +33,14 @@ public class RefreshToken {
     @Column(name = "expires_at", nullable = false, updatable = false)
     private Instant expiresAt;
 
+    /** Set when the token was replaced or its session was ended. Using it after that is a sign of theft. */
+    @Column(name = "revoked_at")
+    private Instant revokedAt;
+
+    /** The id of the token that took this one's place. */
+    @Column(name = "replaced_by")
+    private UUID replacedBy;
+
     @Column(name = "user_agent", updatable = false)
     private String userAgent;
 

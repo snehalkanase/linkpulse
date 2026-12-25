@@ -39,6 +39,14 @@ public class AuthController {
         return respond(HttpStatus.OK, authService.login(request, userAgent));
     }
 
+    /** Uses only the cookie. A missing one gets the same 401 as an unknown token. */
+    @PostMapping("/refresh")
+    public ResponseEntity<AuthResponse> refresh(
+            @CookieValue(value = REFRESH_COOKIE, defaultValue = "") String refreshToken,
+            @RequestHeader(value = HttpHeaders.USER_AGENT, required = false) String userAgent) {
+        return respond(HttpStatus.OK, authService.refresh(refreshToken, userAgent));
+    }
+
     private static ResponseEntity<AuthResponse> respond(HttpStatus status, Session session) {
         // Page scripts can't read the cookie, other sites can't make the browser send it,
         // and the browser sends it only to the auth endpoints.

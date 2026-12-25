@@ -8,6 +8,7 @@ import com.linkpulse.link.service.LinkService;
 import com.linkpulse.shared.config.AppProperties;
 import com.linkpulse.shared.config.SecurityConfig;
 import com.linkpulse.tenancy.repository.OrganizationRepository;
+import com.linkpulse.tenancy.service.MembershipService;
 import com.linkpulse.tenancy.service.WorkspaceService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -61,6 +62,9 @@ class LinkListTests {
 
     @MockitoBean
     private JwtDecoder jwtDecoder;
+
+    @MockitoBean
+    private MembershipService membershipService;
 
     @MockitoBean
     private UserRepository userRepository;

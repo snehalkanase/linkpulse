@@ -2,6 +2,7 @@ package com.linkpulse.shared.config;
 
 import com.linkpulse.identity.service.TokenService;
 import com.linkpulse.tenancy.entity.OrgRole;
+import com.linkpulse.tenancy.service.MembershipService;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.crypto.RSASSASigner;
@@ -21,6 +22,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -72,6 +74,9 @@ class AccessTokenTests {
 
     @Autowired
     private RSAKey signingKey;
+
+    @MockitoBean
+    private MembershipService membershipService;
 
     @Test
     void validTokenIdentifiesTheUserAndTheirOrganizationRole() throws Exception {

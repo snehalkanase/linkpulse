@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -48,6 +49,28 @@ public class MembershipService {
         return membershipRepository.findInOrganization(organizationId, userId).stream()
                 .map(membership -> WorkspaceAccess.of(membership.getWorkspace(), membership.getRole()))
                 .toList();
+    }
+
+    /**
+     * Checks that the user may work in the workspace, and gives their role in it. A workspace that
+     * doesn't exist gets the same 403 as someone else's, so that nobody can find out which ids exist.
+     */
+    @Transactional(readOnly = true)
+    public TenantContext enterWorkspace(UUID workspaceId, UUID userId) {
+        return workspaceRepository.findById(workspaceId)
+                .map(workspace -> workspace.getOrganization().getId())
+                .flatMap(organizationId -> roleIn(workspaceId, organizationId, userId)
+                        .map(role -> new TenantContext(userId, organizationId, workspaceId, role)))
+                .orElseThrow(() -> new ForbiddenException("You don't have access to this workspace."));
+    }
+
+    /** Empty for someone outside the organization, even if they still have a membership of the workspace. */
+    private Optional<WorkspaceRole> roleIn(UUID workspaceId, UUID organizationId, UUID userId) {
+        return orgMemberRepository.findByOrganizationIdAndUserId(organizationId, userId)
+                .flatMap(member -> member.getRole().isAdminOfEveryWorkspace()
+                        ? Optional.of(WorkspaceRole.ADMIN)
+                        : membershipRepository.findByWorkspaceIdAndUserId(workspaceId, userId)
+                                .map(Membership::getRole));
     }
 
     /** Adds the user to the organization and to its default workspace. */

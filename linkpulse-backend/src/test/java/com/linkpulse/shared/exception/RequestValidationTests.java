@@ -10,6 +10,7 @@ import com.linkpulse.identity.service.RefreshTokenService;
 import com.linkpulse.identity.service.Session;
 import com.linkpulse.link.service.LinkService;
 import com.linkpulse.shared.config.SecurityConfig;
+import com.linkpulse.tenancy.service.MembershipService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -64,6 +65,9 @@ class RequestValidationTests {
 
     @MockitoBean
     private JwtDecoder jwtDecoder;
+
+    @MockitoBean
+    private MembershipService membershipService;
 
     @MockitoBean
     private LinkService linkService;

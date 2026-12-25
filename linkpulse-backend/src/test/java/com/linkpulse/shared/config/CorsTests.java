@@ -37,12 +37,12 @@ class CorsTests {
     void theWebAppMayCallTheApiWithTokenAndCookie(String method) throws Exception {
         mvc.perform(options("/api/v1/links").header("Origin", WEB_APP)
                         .header("Access-Control-Request-Method", method)
-                        .header("Access-Control-Request-Headers", "authorization,content-type"))
+                        .header("Access-Control-Request-Headers", "authorization,content-type,x-workspace-id"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Access-Control-Allow-Origin", WEB_APP))
                 .andExpect(header().string("Access-Control-Allow-Credentials", "true"))
                 .andExpect(header().string("Access-Control-Allow-Methods", containsString(method)))
-                .andExpect(header().string("Access-Control-Allow-Headers", containsString("authorization")));
+                .andExpect(header().string("Access-Control-Allow-Headers", containsString("x-workspace-id")));
     }
 
     /** Without the header, the web app couldn't tell an expired token from a network error. */

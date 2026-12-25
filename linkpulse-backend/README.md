@@ -21,7 +21,10 @@ loaded outside the dev profile.
 
 Using a Postgres you already have instead of Docker: set `DB_URL`, `DB_USERNAME` and `DB_PASSWORD` in `.env`.
 
-API docs: http://localhost:8080/swagger-ui.html
+API docs: http://localhost:8080/swagger-ui.html (dev profile only)
+
+Apart from short links, login and sign-up, the API needs an access token. `POST /api/v1/auth/login`
+returns one as `token`; send it as `Authorization: Bearer <token>`.
 
 ## Configuration
 

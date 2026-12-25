@@ -19,6 +19,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -40,6 +41,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** Invalid request bodies are refused with 400 and an "errors" entry per field, before any service runs. */
 @WebMvcTest({AuthController.class, LinkController.class})
 @Import(SecurityConfig.class)
+@WithMockUser
 class RequestValidationTests {
 
     private static final String URL = "https://example.com";

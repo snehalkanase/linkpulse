@@ -96,6 +96,12 @@
 			<artifactId>spring-boot-starter-test</artifactId>
 			<scope>test</scope>
 		</dependency>
+		<!-- Logged-in users in tests (@WithMockUser, jwt()) -->
+		<dependency>
+			<groupId>org.springframework.security</groupId>
+			<artifactId>spring-security-test</artifactId>
+			<scope>test</scope>
+		</dependency>
 		<!-- Integration tests run against a real Postgres in Docker (versions from the Spring Boot BOM) -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>

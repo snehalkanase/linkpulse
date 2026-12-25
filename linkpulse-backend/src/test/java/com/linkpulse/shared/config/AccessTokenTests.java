@@ -89,10 +89,11 @@ class AccessTokenTests {
                 .andExpect(jsonPath("$.instance").value("/api/test/whoami"));
     }
 
-    /** The access rules come later (D08.1 in the plan); until then no token is fine. */
     @Test
-    void requestsWithoutATokenAreStillAllowed() throws Exception {
-        mvc.perform(get("/api/test/whoami")).andExpect(status().isOk());
+    void missingTokenIsRefusedWith401() throws Exception {
+        expectProblem(mvc.perform(get("/api/test/whoami")), 401)
+                .andExpect(header().string("WWW-Authenticate", startsWith("Bearer")))
+                .andExpect(jsonPath("$.detail").value("You need to log in to do this."));
     }
 
     /** A client whose token just expired may still send it when it logs in again or refreshes. */
@@ -105,14 +106,6 @@ class AccessTokenTests {
     void refusedActionIs403ForSomeoneLoggedIn() throws Exception {
         expectProblem(call("/api/test/forbidden", validToken()), 403)
                 .andExpect(jsonPath("$.detail").value("You don't have permission to do this."));
-    }
-
-    /** Not 403: logging in could help. */
-    @Test
-    void refusedActionIs401ForSomeoneNotLoggedIn() throws Exception {
-        expectProblem(mvc.perform(get("/api/test/forbidden")), 401)
-                .andExpect(header().string("WWW-Authenticate", startsWith("Bearer")))
-                .andExpect(jsonPath("$.detail").value("You need to log in to do this."));
     }
 
     private String validToken() {

@@ -1,8 +1,12 @@
 package com.linkpulse.shared.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.DispatcherType;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -13,21 +17,36 @@ import org.springframework.security.oauth2.server.resource.web.DefaultBearerToke
 import org.springframework.security.web.SecurityFilterChain;
 
 /**
- * Who is calling: a request with an access token is checked and identified (ADR-002); a bad
- * token gets a 401.
- *
- * <p>TEMPORARY: requests without a token are still allowed everywhere.
+ * Who may call what (ADR-002): everything needs a valid access token, except the public endpoints
+ * below. This only checks that the caller is logged in, not whose data they ask for.
  */
 @Configuration
 public class SecurityConfig {
 
     private static final String AUTH_ENDPOINTS = "/api/v1/auth/";
+    private static final String SHORT_LINK = "/{code}";
+    private static final String[] API_DOCS = {"/v3/api-docs", "/v3/api-docs.yaml", "/v3/api-docs/**", "/swagger-ui/**"};
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper json) throws Exception {
+    public SecurityFilterChain securityFilterChain(
+            HttpSecurity http, ObjectMapper json,
+            @Value("${springdoc.api-docs.enabled:false}") boolean apiDocsEnabled) throws Exception {
         SecurityErrorHandler errors = new SecurityErrorHandler(json);
         return http
-                .authorizeHttpRequests(requests -> requests.anyRequest().permitAll())
+                .authorizeHttpRequests(requests -> {
+                    // The server's own error page, or a 400 it reports would turn into a 401.
+                    requests.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll();
+                    requests.requestMatchers(HttpMethod.GET, SHORT_LINK).permitAll();
+                    requests.requestMatchers(HttpMethod.HEAD, SHORT_LINK).permitAll();
+                    requests.requestMatchers(AUTH_ENDPOINTS + "**").permitAll();
+                    requests.requestMatchers("/actuator/health").permitAll();
+                    if (apiDocsEnabled) {
+                        requests.requestMatchers(API_DOCS).permitAll();
+                    }
+                    requests.anyRequest().authenticated();
+                })
+                // Lets browsers' preflight requests through; they never carry a token.
+                .cors(Customizer.withDefaults())
                 .oauth2ResourceServer(server -> server
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(authoritiesFromRoles()))
                         .bearerTokenResolver(bearerTokenResolver())

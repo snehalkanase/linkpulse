@@ -35,7 +35,7 @@ refuses to start if any is missing.
 | Variable | Purpose |
 |---|---|
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | Database connection (dev falls back to the docker-compose defaults) |
-| `APP_BASE_URL` | Public URL of the app / API |
+| `APP_BASE_URL` | Public URL of the web app (default `http://localhost:3000`). No other website may call the API from a browser |
 | `SHORT_BASE_URL` | Base URL in front of short codes, e.g. `https://lnkp.ls` |
 | `JWT_PRIVATE_KEY` | RSA private key (PEM, 2048+ bits) that signs access tokens; how to create one is in `.env.example`. Line breaks may be written as `\n`. Optional in dev, where a new key is made at every start |
 | `PORT` | HTTP port (default 8080) |

@@ -18,7 +18,6 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/links")
 @RequiredArgsConstructor
-@CrossOrigin(origins = "*")
 public class LinkController {
 
     /** Keeps the row offset (page * size) well inside the range a query can take. */

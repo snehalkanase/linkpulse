@@ -45,7 +45,7 @@ public class SecurityConfig {
                     }
                     requests.anyRequest().authenticated();
                 })
-                // Lets browsers' preflight requests through; they never carry a token.
+                // See CorsConfig. Checked first, because browsers' preflight requests never carry a token.
                 .cors(Customizer.withDefaults())
                 .oauth2ResourceServer(server -> server
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(authoritiesFromRoles()))

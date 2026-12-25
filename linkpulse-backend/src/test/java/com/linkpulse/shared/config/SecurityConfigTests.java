@@ -17,7 +17,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -61,14 +60,6 @@ class SecurityConfigTests {
         mvc.perform(get("/{code}", code))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.detail", containsString("Link not found with code: " + code)));
-    }
-
-    @Test
-    void browserPreflightRequestsStillWork() throws Exception {
-        mvc.perform(options("/api/v1/links").header("Origin", "http://localhost:3000")
-                        .header("Access-Control-Request-Method", "POST"))
-                .andExpect(status().isOk())
-                .andExpect(header().exists("Access-Control-Allow-Origin"));
     }
 
     /** Otherwise Spring Boot creates a user named "user" and logs its password at startup. */

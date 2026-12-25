@@ -19,7 +19,6 @@ import java.time.Duration;
 @RestController
 @RequestMapping(AuthController.PATH)
 @RequiredArgsConstructor
-@CrossOrigin(origins = "*")
 public class AuthController {
 
     static final String PATH = "/api/v1/auth";

@@ -5,6 +5,8 @@ import com.linkpulse.TestTenant;
 import com.linkpulse.TestcontainersConfiguration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -120,6 +122,22 @@ class LinkIsolationTests {
             mvc.perform(list(search).with(stranger)).andExpect(jsonPath("$.items").isEmpty());
             mvc.perform(list(search).with(stranger.in(owner.workspaceId()))).andExpect(status().isForbidden());
         }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/v1/links/{id}/analytics", "/api/v1/ai/links/{id}/summary"})
+    void statisticsAreShownOnlyInTheLinksWorkspace(String path) throws Exception {
+        TestTenant stranger = TestTenant.create(app);
+        mvc.perform(get("/{code}", storedLink().get("short_url"))).andExpect(status().isFound());
+
+        mvc.perform(get(path, linkId).with(owner)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalClicks").value(1));
+
+        for (TestTenant caller : List.of(stranger, owner.in(addClientsWorkspace()))) {
+            mvc.perform(get(path, linkId).with(caller)).andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.detail").value("Link not found with id: " + linkId));
+        }
+        mvc.perform(get(path, linkId).with(stranger.in(owner.workspaceId()))).andExpect(status().isForbidden());
     }
 
     /** Asks for the owner's organization, whoever sends it. */

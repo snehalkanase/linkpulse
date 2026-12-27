@@ -8,6 +8,7 @@ import com.linkpulse.link.entity.Link;
 import com.linkpulse.link.repository.LinkRepository;
 import com.linkpulse.shared.config.AppProperties;
 import com.linkpulse.shared.exception.NotFoundException;
+import com.linkpulse.tenancy.service.TenantContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,9 +42,9 @@ public class AnalyticsService {
     }
 
     @Transactional(readOnly = true)
-    public LinkAnalyticsDTO getAnalyticsForLink(UUID linkId) {
-        Link link = linkRepository.findById(linkId)
-                .orElseThrow(() -> new NotFoundException("Link not found: " + linkId));
+    public LinkAnalyticsDTO getAnalyticsForLink(UUID linkId, TenantContext tenant) {
+        Link link = linkRepository.findByIdAndWorkspaceId(linkId, tenant.workspaceId())
+                .orElseThrow(() -> new NotFoundException("Link not found with id: " + linkId));
 
         long totalClicks = linkClickRepository.countByLinkId(linkId);
         long uniqueVisitors = linkClickRepository.countUniqueVisitorsByLinkId(linkId);

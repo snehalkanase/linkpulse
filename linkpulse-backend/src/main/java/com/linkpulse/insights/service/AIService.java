@@ -2,6 +2,7 @@ package com.linkpulse.insights.service;
 
 import com.linkpulse.analytics.dto.LinkAnalyticsDTO;
 import com.linkpulse.analytics.service.AnalyticsService;
+import com.linkpulse.tenancy.service.TenantContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -15,8 +16,8 @@ public class AIService {
 
     private final AnalyticsService analyticsService;
 
-    public Map<String, Object> generateCampaignInsights(UUID linkId) {
-        LinkAnalyticsDTO analytics = analyticsService.getAnalyticsForLink(linkId);
+    public Map<String, Object> generateCampaignInsights(UUID linkId, TenantContext tenant) {
+        LinkAnalyticsDTO analytics = analyticsService.getAnalyticsForLink(linkId, tenant);
 
         Map<String, Object> response = new HashMap<>();
         response.put("linkId", linkId);

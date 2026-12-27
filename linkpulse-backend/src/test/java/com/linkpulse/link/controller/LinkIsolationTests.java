@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -49,7 +50,7 @@ class LinkIsolationTests {
     @BeforeEach
     void createLink() throws Exception {
         owner = TestTenant.create(app);
-        String link = mvc.perform(post("/api/v1/links").with(owner).param("orgId", owner.organizationId().toString())
+        String link = mvc.perform(post("/api/v1/links").with(owner)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"originalUrl\":\"https://example.com\"}"))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         linkId = UUID.fromString(JsonPath.read(link, "$.id"));
@@ -75,12 +76,7 @@ class LinkIsolationTests {
     /** The workspace is the boundary, not the organization (ADR-001): even an owner must select the right one. */
     @Test
     void theLinkIsNotFoundFromAnotherWorkspaceOfTheSameOrganization() throws Exception {
-        jdbc.update("UPDATE org_members SET role = 'OWNER' WHERE user_id = ?", owner.userId());
-        UUID otherWorkspace = jdbc.queryForObject(
-                "INSERT INTO workspaces (organization_id, name, slug) VALUES (?, 'Clients', 'clients') RETURNING id",
-                UUID.class, owner.organizationId());
-
-        expectNotFoundAndUnchanged(owner.in(otherWorkspace));
+        expectNotFoundAndUnchanged(owner.in(addClientsWorkspace()));
     }
 
     @Test
@@ -90,6 +86,52 @@ class LinkIsolationTests {
         for (MockHttpServletRequestBuilder request : everyRequest()) {
             mvc.perform(request.with(stranger.in(owner.workspaceId()))).andExpect(status().isForbidden());
         }
+    }
+
+    /** Clients used to say who created a link, and in which organization, with query parameters. */
+    @Test
+    void aNewLinkBelongsToTheCallerAndTheirSelectedWorkspace() throws Exception {
+        TestTenant stranger = TestTenant.create(app);
+        TestTenant inClients = owner.in(addClientsWorkspace());
+
+        String link = mvc.perform(post("/api/v1/links").with(inClients)
+                        .param("orgId", stranger.organizationId().toString())
+                        .param("userId", stranger.userId().toString())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"originalUrl\":\"https://example.com\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+
+        assertThat(jdbc.queryForMap("SELECT organization_id, workspace_id, created_by FROM links WHERE id = ?",
+                UUID.fromString(JsonPath.read(link, "$.id"))))
+                .containsEntry("organization_id", owner.organizationId())
+                .containsEntry("workspace_id", inClients.workspaceId())
+                .containsEntry("created_by", owner.userId());
+    }
+
+    @Test
+    void theListShowsOnlyTheSelectedWorkspace() throws Exception {
+        TestTenant stranger = TestTenant.create(app);
+        TestTenant inClients = owner.in(addClientsWorkspace());
+
+        for (String search : new String[]{"", "example"}) {
+            mvc.perform(list(search).with(owner)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items[*].id", contains(linkId.toString())))
+                    .andExpect(jsonPath("$.totalItems").value(1));
+            mvc.perform(list(search).with(inClients)).andExpect(jsonPath("$.items").isEmpty());
+            mvc.perform(list(search).with(stranger)).andExpect(jsonPath("$.items").isEmpty());
+            mvc.perform(list(search).with(stranger.in(owner.workspaceId()))).andExpect(status().isForbidden());
+        }
+    }
+
+    /** Asks for the owner's organization, whoever sends it. */
+    private MockHttpServletRequestBuilder list(String search) {
+        return get("/api/v1/links").param("search", search).param("orgId", owner.organizationId().toString());
+    }
+
+    private UUID addClientsWorkspace() {
+        jdbc.update("UPDATE org_members SET role = 'OWNER' WHERE user_id = ?", owner.userId());
+        return jdbc.queryForObject(
+                "INSERT INTO workspaces (organization_id, name, slug) VALUES (?, 'Clients', 'clients') RETURNING id",
+                UUID.class, owner.organizationId());
     }
 
     /** 404 and not 403, so that nobody can find out which ids exist. */

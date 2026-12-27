@@ -10,8 +10,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
 
@@ -27,8 +30,24 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** Every error comes back as application/problem+json with the right status code. */
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, ApiErrorHandlingTests.Probe.class})
 class ApiErrorHandlingTests {
+
+    /** Validation stops missing values in the real endpoints, so this one makes Postgres refuse them. */
+    @RestController
+    static class Probe {
+
+        private final JdbcTemplate jdbc;
+
+        Probe(JdbcTemplate jdbc) {
+            this.jdbc = jdbc;
+        }
+
+        @GetMapping("/api/test/not-null-violation")
+        void insertWithoutValues() {
+            jdbc.update("INSERT INTO organizations DEFAULT VALUES");
+        }
+    }
 
     @Autowired
     private MockMvc mvc;
@@ -56,7 +75,7 @@ class ApiErrorHandlingTests {
 
     @Test
     void malformedJsonReturns400() throws Exception {
-        expectProblem(mvc.perform(post("/api/v1/links").with(tenant).param("orgId", tenant.organizationId().toString())
+        expectProblem(mvc.perform(post("/api/v1/links").with(tenant)
                 .contentType(MediaType.APPLICATION_JSON).content("{not json")), 400);
     }
 
@@ -72,10 +91,8 @@ class ApiErrorHandlingTests {
 
     @Test
     void databaseNotNullViolationReturns400() throws Exception {
-        // No orgId: links.organization_id is NOT NULL, so the insert fails in Postgres.
-        String body = "{\"originalUrl\":\"https://example.com\",\"customAlias\":\"" + uniqueAlias() + "\"}";
-        expectProblem(mvc.perform(post("/api/v1/links").with(tenant)
-                .contentType(MediaType.APPLICATION_JSON).content(body)), 400);
+        expectProblem(mvc.perform(get("/api/test/not-null-violation").with(tenant)), 400)
+                .andExpect(jsonPath("$.detail").value("The request contains missing or invalid values."));
     }
 
     @Test
@@ -112,7 +129,7 @@ class ApiErrorHandlingTests {
 
     private ResultActions createLink(String alias) throws Exception {
         String body = "{\"originalUrl\":\"https://example.com\",\"customAlias\":\"" + alias + "\"}";
-        return mvc.perform(post("/api/v1/links").with(tenant).param("orgId", tenant.organizationId().toString())
+        return mvc.perform(post("/api/v1/links").with(tenant)
                 .contentType(MediaType.APPLICATION_JSON).content(body));
     }
 

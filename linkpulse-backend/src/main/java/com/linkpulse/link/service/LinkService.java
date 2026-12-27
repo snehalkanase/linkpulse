@@ -1,6 +1,5 @@
 package com.linkpulse.link.service;
 
-import com.linkpulse.identity.entity.User;
 import com.linkpulse.identity.repository.UserRepository;
 import com.linkpulse.link.dto.CreateLinkRequest;
 import com.linkpulse.link.dto.LinkResponse;
@@ -11,10 +10,9 @@ import com.linkpulse.shared.config.AppProperties;
 import com.linkpulse.shared.exception.ConflictException;
 import com.linkpulse.shared.exception.NotFoundException;
 import com.linkpulse.shared.web.PageResponse;
-import com.linkpulse.tenancy.entity.Organization;
 import com.linkpulse.tenancy.repository.OrganizationRepository;
+import com.linkpulse.tenancy.repository.WorkspaceRepository;
 import com.linkpulse.tenancy.service.TenantContext;
-import com.linkpulse.tenancy.service.WorkspaceService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -34,12 +32,12 @@ public class LinkService {
     private final LinkRepository linkRepository;
     private final UserRepository userRepository;
     private final OrganizationRepository organizationRepository;
-    private final WorkspaceService workspaceService;
+    private final WorkspaceRepository workspaceRepository;
     private final ClickCounter clickCounter;
     private final AppProperties appProperties;
 
     @Transactional
-    public LinkResponse createLink(CreateLinkRequest request, UUID userId, UUID orgId) {
+    public LinkResponse createLink(CreateLinkRequest request, TenantContext tenant) {
         String shortCode;
         if (request.getCustomAlias() != null && !request.getCustomAlias().trim().isEmpty()) {
             shortCode = request.getCustomAlias().trim();
@@ -52,18 +50,6 @@ public class LinkService {
             } while (linkRepository.existsByShortUrl(shortCode));
         }
 
-        User user = null;
-        if (userId != null) {
-            user = userRepository.findById(userId).orElse(null);
-        }
-
-        Organization org = null;
-        if (orgId != null) {
-            org = organizationRepository.findById(orgId).orElse(null);
-        } else if (user != null) {
-            org = user.getOrganization();
-        }
-
         Link link = new Link();
         link.setOriginalUrl(request.getOriginalUrl());
         link.setShortUrl(shortCode);
@@ -71,12 +57,10 @@ public class LinkService {
                 : defaultTitle(request.getOriginalUrl()));
         link.setIsActive(true);
         link.setExpiresAt(request.getExpiresAt());
-        link.setCreatedBy(user);
-        link.setOrganization(org);
-        if (org != null) {
-            // Until requests carry a workspace, every new link goes to the default one.
-            link.setWorkspace(workspaceService.defaultWorkspaceOf(org.getId()));
-        }
+        // Only the ids are needed, and TenantContext has already checked them.
+        link.setCreatedBy(userRepository.getReferenceById(tenant.userId()));
+        link.setOrganization(organizationRepository.getReferenceById(tenant.organizationId()));
+        link.setWorkspace(workspaceRepository.getReferenceById(tenant.workspaceId()));
 
         Link saved = linkRepository.save(link);
         return mapToResponse(saved, 0L);
@@ -96,14 +80,14 @@ public class LinkService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<LinkResponse> listOrganizationLinks(UUID orgId, String search, int page, int size) {
+    public PageResponse<LinkResponse> listLinks(TenantContext tenant, String search, int page, int size) {
         PageRequest pageRequest = PageRequest.of(page, Math.min(size, MAX_PAGE_SIZE), Sort.by("createdAt").descending());
         Page<Link> linkPage;
 
         if (search != null && !search.trim().isEmpty()) {
-            linkPage = linkRepository.searchOrganizationLinks(orgId, search.trim(), pageRequest);
+            linkPage = linkRepository.searchInWorkspace(tenant.workspaceId(), search.trim(), pageRequest);
         } else {
-            linkPage = linkRepository.findByOrganizationId(orgId, pageRequest);
+            linkPage = linkRepository.findByWorkspaceId(tenant.workspaceId(), pageRequest);
         }
 
         return PageResponse.from(linkPage.map(link -> {

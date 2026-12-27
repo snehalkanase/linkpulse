@@ -23,8 +23,8 @@ public interface LinkRepository extends BaseRepository<Link, UUID> {
 
     Page<Link> findByCreatedById(UUID userId, Pageable pageable);
 
-    Page<Link> findByOrganizationId(UUID organizationId, Pageable pageable);
+    Page<Link> findByWorkspaceId(UUID workspaceId, Pageable pageable);
 
-    @Query("SELECT l FROM Link l WHERE l.organization.id = :orgId AND (:search IS NULL OR LOWER(l.originalUrl) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(l.title) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(l.shortUrl) LIKE LOWER(CONCAT('%', :search, '%')))")
-    Page<Link> searchOrganizationLinks(@Param("orgId") UUID orgId, @Param("search") String search, Pageable pageable);
+    @Query("SELECT l FROM Link l WHERE l.workspace.id = :workspaceId AND (:search IS NULL OR LOWER(l.originalUrl) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(l.title) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(l.shortUrl) LIKE LOWER(CONCAT('%', :search, '%')))")
+    Page<Link> searchInWorkspace(@Param("workspaceId") UUID workspaceId, @Param("search") String search, Pageable pageable);
 }

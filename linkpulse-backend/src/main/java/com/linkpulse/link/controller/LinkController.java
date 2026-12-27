@@ -29,19 +29,18 @@ public class LinkController {
     @PostMapping
     public ResponseEntity<LinkResponse> createLink(
             @Valid @RequestBody CreateLinkRequest request,
-            @RequestParam(required = false) UUID userId,
-            @RequestParam(required = false) UUID orgId) {
-        LinkResponse response = linkService.createLink(request, userId, orgId);
+            TenantContext tenant) {
+        LinkResponse response = linkService.createLink(request, tenant);
         return new ResponseEntity<>(response, HttpStatus.CREATED);
     }
 
     @GetMapping
     public ResponseEntity<PageResponse<LinkResponse>> listLinks(
-            @RequestParam(required = false) UUID orgId,
+            TenantContext tenant,
             @RequestParam(required = false) String search,
             @RequestParam(defaultValue = "0") @Min(0) @Max(MAX_PAGE) int page,
             @RequestParam(defaultValue = "10") @Min(1) int size) {
-        PageResponse<LinkResponse> links = linkService.listOrganizationLinks(orgId, search, page, size);
+        PageResponse<LinkResponse> links = linkService.listLinks(tenant, search, page, size);
         return ResponseEntity.ok(links);
     }
 

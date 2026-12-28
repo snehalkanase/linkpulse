@@ -8,6 +8,7 @@ import com.linkpulse.shared.config.AppProperties;
 import com.linkpulse.tenancy.entity.WorkspaceRole;
 import com.linkpulse.tenancy.repository.OrganizationRepository;
 import com.linkpulse.tenancy.repository.WorkspaceRepository;
+import com.linkpulse.tenancy.service.PolicyService;
 import com.linkpulse.tenancy.service.TenantContext;
 import org.junit.jupiter.api.Test;
 
@@ -23,7 +24,7 @@ class LinkServiceTests {
 
     private final LinkRepository linkRepository = mock(LinkRepository.class);
     private final LinkService linkService = new LinkService(linkRepository, mock(UserRepository.class),
-            mock(OrganizationRepository.class), mock(WorkspaceRepository.class), mock(ClickCounter.class),
+            mock(OrganizationRepository.class), mock(WorkspaceRepository.class), new PolicyService(), mock(ClickCounter.class),
             new AppProperties("http://localhost:8080", "http://localhost:8080", null));
 
     /** links.title holds 255 characters, while a valid destination URL can be up to 2048. */

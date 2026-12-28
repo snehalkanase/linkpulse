@@ -12,6 +12,7 @@ import com.linkpulse.shared.exception.NotFoundException;
 import com.linkpulse.shared.web.PageResponse;
 import com.linkpulse.tenancy.repository.OrganizationRepository;
 import com.linkpulse.tenancy.repository.WorkspaceRepository;
+import com.linkpulse.tenancy.service.PolicyService;
 import com.linkpulse.tenancy.service.TenantContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -33,6 +34,7 @@ public class LinkService {
     private final UserRepository userRepository;
     private final OrganizationRepository organizationRepository;
     private final WorkspaceRepository workspaceRepository;
+    private final PolicyService policy;
     private final ClickCounter clickCounter;
     private final AppProperties appProperties;
 
@@ -98,7 +100,7 @@ public class LinkService {
 
     @Transactional
     public LinkResponse updateLink(UUID id, UpdateLinkRequest request, TenantContext tenant) {
-        Link link = findLink(id, tenant);
+        Link link = findLinkToChange(id, tenant);
 
         if (request.getOriginalUrl() != null) {
             link.setOriginalUrl(request.getOriginalUrl());
@@ -120,7 +122,7 @@ public class LinkService {
 
     @Transactional
     public LinkResponse toggleLinkActive(UUID id, TenantContext tenant) {
-        Link link = findLink(id, tenant);
+        Link link = findLinkToChange(id, tenant);
         link.setIsActive(!Boolean.TRUE.equals(link.getIsActive()));
         Link updated = linkRepository.save(link);
         long clickCount = clickCounter.countClicks(updated.getId());
@@ -129,13 +131,20 @@ public class LinkService {
 
     @Transactional
     public void deleteLink(UUID id, TenantContext tenant) {
-        linkRepository.delete(findLink(id, tenant));
+        linkRepository.delete(findLinkToChange(id, tenant));
     }
 
     /** A link in another workspace gets the same 404 as one that doesn't exist. */
     private Link findLink(UUID id, TenantContext tenant) {
         return linkRepository.findByIdAndWorkspaceId(id, tenant.workspaceId())
                 .orElseThrow(() -> new NotFoundException("Link not found with id: " + id));
+    }
+
+    /** Only links the caller may change: their own, or any link for an ADMIN. */
+    private Link findLinkToChange(UUID id, TenantContext tenant) {
+        Link link = findLink(id, tenant);
+        policy.requireLinkManager(tenant, link.getCreatedBy() == null ? null : link.getCreatedBy().getId());
+        return link;
     }
 
     /** The URL itself, cut to fit the title column. */

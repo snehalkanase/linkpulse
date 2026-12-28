@@ -11,6 +11,7 @@ import com.linkpulse.tenancy.entity.WorkspaceRole;
 import com.linkpulse.tenancy.repository.OrganizationRepository;
 import com.linkpulse.tenancy.repository.WorkspaceRepository;
 import com.linkpulse.tenancy.service.MembershipService;
+import com.linkpulse.tenancy.service.PolicyService;
 import com.linkpulse.tenancy.service.TenantContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -47,7 +48,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** GET /api/v1/links: response format and paging limits (real LinkService, no database). */
 @WebMvcTest(LinkController.class)
-@Import({LinkService.class, SecurityConfig.class})
+@Import({LinkService.class, PolicyService.class, SecurityConfig.class})
 @EnableConfigurationProperties(AppProperties.class)
 class LinkListTests {
 

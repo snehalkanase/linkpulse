@@ -10,7 +10,11 @@ import com.linkpulse.identity.service.RefreshTokenService;
 import com.linkpulse.identity.service.Session;
 import com.linkpulse.link.service.LinkService;
 import com.linkpulse.shared.config.SecurityConfig;
+import com.linkpulse.tenancy.entity.WorkspaceRole;
 import com.linkpulse.tenancy.service.MembershipService;
+import com.linkpulse.tenancy.service.PolicyService;
+import com.linkpulse.tenancy.service.TenantContext;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -42,7 +46,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** Invalid request bodies are refused with 400 and an "errors" entry per field, before any service runs. */
 @WebMvcTest({AuthController.class, LinkController.class})
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, PolicyService.class})
 class RequestValidationTests {
 
     private static final String URL = "https://example.com";
@@ -70,6 +74,12 @@ class RequestValidationTests {
 
     @MockitoBean
     private LinkService linkService;
+
+    @BeforeEach
+    void callerIsAMember() {
+        when(membershipService.enterWorkspace(any(), any())).thenReturn(new TenantContext(
+                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), WorkspaceRole.MEMBER));
+    }
 
     static Stream<Arguments> invalidFields() {
         return Stream.of(

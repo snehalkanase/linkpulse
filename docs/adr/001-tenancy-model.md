@@ -40,6 +40,21 @@ A user is a global identity: one account, one email address. They can belong to 
 - Organization owners and admins act as `ADMIN` in every workspace of their organization, without needing a separate membership row.
 - Fine-grained scoping, such as an agency user limited to certain campaigns, is deferred. The `memberships.attributes` JSON column is reserved for it.
 
+#### Role matrix
+
+| Action | Workspace `VIEWER` | Workspace `MEMBER` | Workspace `ADMIN` | Organization `OWNER`, `ADMIN` |
+|---|---|---|---|---|
+| See links, analytics and AI summaries | Yes | Yes | Yes | Yes |
+| Create links | No | Yes | Yes | Yes |
+| Edit, pause and delete links they created | No | Yes | Yes | Yes |
+| Edit, pause and delete other people's links | No | No | Yes | Yes |
+| Manage the organization's settings and workspaces | No | No | No | Yes |
+
+- The action is refused with **403**. The role is read from the database for every request, so a change applies at once.
+- A link without a known creator can only be changed by the last two columns.
+- `PolicyService` holds these rules. Each endpoint names the action it needs with `@PreAuthorize`, and a test fails if a workspace endpoint has none.
+- The last row takes effect with the organization and workspace endpoints, which don't exist yet.
+
 ### Data isolation: shared schema, keyed by `workspace_id`
 
 - Every tenant-owned table has a `workspace_id NOT NULL` column with a foreign key. Rollup tables copy it, so tenant-wide queries never need a join.

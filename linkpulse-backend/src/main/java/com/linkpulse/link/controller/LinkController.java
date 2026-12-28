@@ -12,6 +12,7 @@ import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
@@ -27,6 +28,7 @@ public class LinkController {
     private final LinkService linkService;
 
     @PostMapping
+    @PreAuthorize("@policy.allows(#tenant, 'MANAGE_OWN_LINKS')")
     public ResponseEntity<LinkResponse> createLink(
             @Valid @RequestBody CreateLinkRequest request,
             TenantContext tenant) {
@@ -35,6 +37,7 @@ public class LinkController {
     }
 
     @GetMapping
+    @PreAuthorize("@policy.allows(#tenant, 'VIEW_LINKS')")
     public ResponseEntity<PageResponse<LinkResponse>> listLinks(
             TenantContext tenant,
             @RequestParam(required = false) String search,
@@ -45,12 +48,14 @@ public class LinkController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("@policy.allows(#tenant, 'VIEW_LINKS')")
     public ResponseEntity<LinkResponse> getLinkById(@PathVariable UUID id, TenantContext tenant) {
         LinkResponse response = linkService.getLinkById(id, tenant);
         return ResponseEntity.ok(response);
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("@policy.allows(#tenant, 'MANAGE_OWN_LINKS')")
     public ResponseEntity<LinkResponse> updateLink(@PathVariable UUID id, TenantContext tenant,
                                                    @Valid @RequestBody UpdateLinkRequest request) {
         LinkResponse response = linkService.updateLink(id, request, tenant);
@@ -58,12 +63,14 @@ public class LinkController {
     }
 
     @PatchMapping("/{id}/toggle")
+    @PreAuthorize("@policy.allows(#tenant, 'MANAGE_OWN_LINKS')")
     public ResponseEntity<LinkResponse> toggleLinkActive(@PathVariable UUID id, TenantContext tenant) {
         LinkResponse response = linkService.toggleLinkActive(id, tenant);
         return ResponseEntity.ok(response);
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("@policy.allows(#tenant, 'MANAGE_OWN_LINKS')")
     public ResponseEntity<Void> deleteLink(@PathVariable UUID id, TenantContext tenant) {
         linkService.deleteLink(id, tenant);
         return ResponseEntity.noContent().build();

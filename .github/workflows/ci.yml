@@ -57,6 +57,20 @@ jobs:
       - name: Build and test
         run: ${{ steps.maven.outputs.cmd }} -B -ntp verify
 
+      # A deleted, renamed or disabled test can't fail, so also check that the tests which keep
+      # tenants apart really ran. Together with the required check on main, this stops a change
+      # that lets one tenant reach another's data.
+      - name: Tenant isolation tests ran
+        run: |
+          for test in com.linkpulse.TenantIsolationTests com.linkpulse.link.controller.LinkIsolationTests; do
+            report="target/surefire-reports/TEST-$test.xml"
+            suite=$(grep -m 1 '<testsuite ' "$report" || true)
+            if [[ ! "$suite" =~ \ tests=\"[1-9] || ! "$suite" =~ \ skipped=\"0\" ]]; then
+              echo "::error::$test did not run completely. It must not be removed, renamed or disabled."
+              exit 1
+            fi
+          done
+
       - name: Coverage summary
         if: always()
         run: |

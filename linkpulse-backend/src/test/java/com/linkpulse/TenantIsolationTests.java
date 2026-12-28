@@ -3,6 +3,8 @@ package com.linkpulse;
 import com.jayway.jsonpath.JsonPath;
 import com.linkpulse.link.dto.CreateLinkRequest;
 import com.linkpulse.link.dto.UpdateLinkRequest;
+import com.linkpulse.tenancy.dto.RenameOrganizationRequest;
+import com.linkpulse.tenancy.service.OrgContext;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
@@ -23,6 +25,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -40,7 +43,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * is checked without anyone thinking of it (BUG-09).
  *
  * <p>If this fails for an endpoint you just added, give it a TenantContext parameter and look its
- * data up by workspace. Only an endpoint that has no workspace data belongs in NO_WORKSPACE_DATA.
+ * data up by workspace (or an OrgContext, if it is about the organization itself). Only an endpoint that has no workspace data belongs in NO_WORKSPACE_DATA.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -53,14 +56,13 @@ class TenantIsolationTests {
             "POST /api/v1/auth/login", "public",
             "POST /api/v1/auth/refresh", "public",
             "POST /api/v1/auth/logout", "public",
-            "GET /api/v1/me", "only about the caller, see MeTests",
-            "GET /api/organizations", "known leak, removed in D11.1 (BUG-08)",
-            "POST /api/organizations", "removed in D11.1 (BUG-05)");
+            "GET /api/v1/me", "only about the caller, see MeTests");
 
     /** A valid body for each request type. */
     private static final Map<Class<?>, String> BODIES = Map.of(
             CreateLinkRequest.class, "{\"originalUrl\":\"https://example.com\"}",
-            UpdateLinkRequest.class, "{\"title\":\"Changed\"}");
+            UpdateLinkRequest.class, "{\"title\":\"Changed\"}",
+            RenameOrganizationRequest.class, "{\"name\":\"Changed\"}");
 
     @Autowired
     private MockMvc mvc;
@@ -96,8 +98,11 @@ class TenantIsolationTests {
         UUID linkId = createLink(victim);
         List<String> before = storedDataOf(victim);
 
-        assertThat(send(endpoint, handler, victim, linkId, stranger.in(victim.workspaceId())).getStatus())
-                .as(endpoint + " with someone else's X-Workspace-Id").isEqualTo(403);
+        // An organization endpoint ignores the header: the organization comes from the login.
+        if (!Arrays.asList(handler.getMethod().getParameterTypes()).contains(OrgContext.class)) {
+            assertThat(send(endpoint, handler, victim, linkId, stranger.in(victim.workspaceId())).getStatus())
+                    .as(endpoint + " with someone else's X-Workspace-Id").isEqualTo(403);
+        }
 
         MockHttpServletResponse response = send(endpoint, handler, victim, linkId, stranger);
         if (endpoint.contains("{")) {

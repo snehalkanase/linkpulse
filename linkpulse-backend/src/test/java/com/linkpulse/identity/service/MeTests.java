@@ -2,7 +2,6 @@ package com.linkpulse.identity.service;
 
 import com.jayway.jsonpath.JsonPath;
 import com.linkpulse.TestcontainersConfiguration;
-import com.linkpulse.tenancy.entity.Organization;
 import com.linkpulse.tenancy.service.OrganizationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -47,17 +46,19 @@ class MeTests {
 
     @BeforeEach
     void register() throws Exception {
-        Organization org = newOrganization("Acme");
-        orgId = org.getId();
         String registered = mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
-                        {"email":"%s","password":"password1","name":"Ann","organizationCode":"%s"}"""
-                        .formatted(email, org.getCode())))
+                        {"email":"%s","password":"password1","name":"Ann","organizationName":"Acme"}"""
+                        .formatted(email)))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         userId = UUID.fromString(JsonPath.read(registered, "$.userId"));
+        orgId = UUID.fromString(JsonPath.read(registered, "$.organizationId"));
         accessToken = JsonPath.read(registered, "$.token");
+        // A plain member, like someone who was invited. The access token still says OWNER; the database decides.
+        jdbc.update("UPDATE org_members SET role = 'MEMBER' WHERE user_id = ?", userId);
+        jdbc.update("UPDATE memberships SET role = 'MEMBER' WHERE user_id = ?", userId);
     }
 
-    /** STRICT: no other fields, such as the password hash or the code that lets anyone join. */
+    /** STRICT: no other fields, such as the password hash. */
     @Test
     void returnsTheUserTheirOrganizationAndTheirWorkspaces() throws Exception {
         UUID workspaceId = jdbc.queryForObject(
@@ -86,7 +87,6 @@ class MeTests {
         addWorkspace(orgId, "Clients");
 
         for (String role : new String[]{"OWNER", "ADMIN"}) {
-            // The access token still says MEMBER; the database decides.
             jdbc.update("UPDATE org_members SET role = ? WHERE user_id = ?", role, userId);
 
             me().andExpect(jsonPath("$.organization.role").value(role))
@@ -97,7 +97,7 @@ class MeTests {
 
     @Test
     void workspacesOfOtherOrganizationsAreNotListed() throws Exception {
-        UUID otherOrg = newOrganization("Other").getId();
+        UUID otherOrg = organizationService.create("Other").getId();
         addToWorkspace(addWorkspace(otherOrg, "Theirs"), "ADMIN");
 
         me().andExpect(jsonPath("$.workspaces[*].name", contains("Default")));
@@ -124,13 +124,6 @@ class MeTests {
 
     private ResultActions me() throws Exception {
         return mvc.perform(get("/api/v1/me").header("Authorization", "Bearer " + accessToken));
-    }
-
-    private Organization newOrganization(String name) {
-        Organization org = new Organization();
-        org.setName(name);
-        org.setCode("ME" + UUID.randomUUID().toString().substring(0, 8));
-        return organizationService.createOrganization(org);
     }
 
     private UUID addWorkspace(UUID organizationId, String name) {

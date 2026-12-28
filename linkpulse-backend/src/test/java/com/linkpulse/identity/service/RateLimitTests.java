@@ -1,8 +1,6 @@
 package com.linkpulse.identity.service;
 
 import com.linkpulse.TestcontainersConfiguration;
-import com.linkpulse.tenancy.entity.Organization;
-import com.linkpulse.tenancy.service.OrganizationService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -29,9 +27,6 @@ class RateLimitTests {
     @Autowired
     private MockMvc mvc;
 
-    @Autowired
-    private OrganizationService organizationService;
-
     /** Someone trying one common password on many accounts. */
     @Test
     void theSixthLoginFromOneAddressIsRefused() throws Exception {
@@ -49,7 +44,7 @@ class RateLimitTests {
     @Test
     void theSixthLoginForOneEmailIsRefused() throws Exception {
         String email = newEmail();
-        assertThat(register(newIp(), email, newOrganizationCode()).getStatus()).isEqualTo(201);
+        assertThat(register(newIp(), email).getStatus()).isEqualTo(201);
         for (int i = 0; i < 5; i++) {
             // Accounts ignore upper and lower case, so the limit has to as well.
             assertThat(login(newIp(), i % 2 == 0 ? email : email.toUpperCase(), "guess").getStatus()).isEqualTo(401);
@@ -60,15 +55,15 @@ class RateLimitTests {
         assertThat(login(newIp(), newEmail(), "guess").getStatus()).as("another email").isEqualTo(401);
     }
 
-    /** Guessing organization codes, for example. */
+    /** Someone creating accounts in bulk. */
     @Test
     void theSixthSignUpFromOneAddressIsRefused() throws Exception {
         String ip = newIp();
         for (int i = 0; i < 5; i++) {
-            assertThat(register(ip, newEmail(), "NO-SUCH-CODE").getStatus()).isEqualTo(400);
+            assertThat(register(ip, newEmail()).getStatus()).isEqualTo(201);
         }
 
-        expectTooMany(register(ip, newEmail(), "NO-SUCH-CODE"));
+        expectTooMany(register(ip, newEmail()));
 
         assertThat(login(ip, newEmail(), "guess").getStatus()).as("login is counted separately").isEqualTo(401);
     }
@@ -87,7 +82,7 @@ class RateLimitTests {
     @Test
     void unknownEmailAndWrongPasswordGetTheSameAnswer() throws Exception {
         String email = newEmail();
-        register(newIp(), email, newOrganizationCode());
+        register(newIp(), email);
 
         MockHttpServletResponse wrongPassword = login(newIp(), email, "guess");
         MockHttpServletResponse unknownEmail = login(newIp(), newEmail(), "guess");
@@ -108,10 +103,10 @@ class RateLimitTests {
         return send(ip, "login", "{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}");
     }
 
-    private MockHttpServletResponse register(String ip, String email, String organizationCode) throws Exception {
+    private MockHttpServletResponse register(String ip, String email) throws Exception {
         return send(ip, "register", """
-                {"email":"%s","password":"password1","name":"R","organizationCode":"%s"}"""
-                .formatted(email, organizationCode));
+                {"email":"%s","password":"password1","name":"R","organizationName":"Limits"}"""
+                .formatted(email));
     }
 
     private MockHttpServletResponse send(String ip, String action, String body) throws Exception {
@@ -119,13 +114,6 @@ class RateLimitTests {
             request.setRemoteAddr(ip);
             return request;
         }).contentType(MediaType.APPLICATION_JSON).content(body)).andReturn().getResponse();
-    }
-
-    private String newOrganizationCode() {
-        Organization org = new Organization();
-        org.setName("Limits");
-        org.setCode("RL" + UUID.randomUUID().toString().substring(0, 8));
-        return organizationService.createOrganization(org).getCode();
     }
 
     private static String newEmail() {

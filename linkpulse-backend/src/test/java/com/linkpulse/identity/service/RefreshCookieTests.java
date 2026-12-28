@@ -2,8 +2,6 @@ package com.linkpulse.identity.service;
 
 import com.jayway.jsonpath.JsonPath;
 import com.linkpulse.TestcontainersConfiguration;
-import com.linkpulse.tenancy.entity.Organization;
-import com.linkpulse.tenancy.service.OrganizationService;
 import com.nimbusds.jwt.SignedJWT;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,9 +42,6 @@ class RefreshCookieTests {
     private MockMvc mvc;
 
     @Autowired
-    private OrganizationService organizationService;
-
-    @Autowired
     private JdbcTemplate jdbc;
 
     private final String email = UUID.randomUUID() + "@example.com";
@@ -54,13 +49,9 @@ class RefreshCookieTests {
 
     @BeforeEach
     void register() throws Exception {
-        Organization org = new Organization();
-        org.setName("Cookies");
-        org.setCode("CK" + UUID.randomUUID().toString().substring(0, 8));
-        organizationService.createOrganization(org);
         registered = send("register", """
-                {"email":"%s","password":"password1","name":"C","organizationCode":"%s"}"""
-                .formatted(email, org.getCode()));
+                {"email":"%s","password":"password1","name":"C","organizationName":"Acme"}"""
+                .formatted(email));
         assertThat(registered.getStatus()).isEqualTo(201);
     }
 

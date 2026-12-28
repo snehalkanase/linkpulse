@@ -1,5 +1,6 @@
 package com.linkpulse.tenancy.controller;
 
+import com.linkpulse.tenancy.service.OrgContext;
 import com.linkpulse.tenancy.service.TenantContext;
 import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.media.UUIDSchema;
@@ -16,7 +17,7 @@ import java.util.Arrays;
 public class TenantContextDocs implements GlobalOperationCustomizer {
 
     static {
-        SpringDocUtils.getConfig().addRequestWrapperToIgnore(TenantContext.class);
+        SpringDocUtils.getConfig().addRequestWrapperToIgnore(TenantContext.class, OrgContext.class);
     }
 
     @Override

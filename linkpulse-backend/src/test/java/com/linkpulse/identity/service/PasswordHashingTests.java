@@ -4,8 +4,6 @@ import com.linkpulse.TestcontainersConfiguration;
 import com.linkpulse.identity.dto.AuthDTOs.LoginRequest;
 import com.linkpulse.identity.dto.AuthDTOs.RegisterRequest;
 import com.linkpulse.shared.exception.UnauthorizedException;
-import com.linkpulse.tenancy.entity.Organization;
-import com.linkpulse.tenancy.service.OrganizationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,21 +28,14 @@ class PasswordHashingTests {
     private AuthService authService;
 
     @Autowired
-    private OrganizationService organizationService;
-
-    @Autowired
     private JdbcTemplate jdbc;
 
     private final String email = UUID.randomUUID() + "@example.com";
 
     @BeforeEach
     void register() {
-        Organization org = new Organization();
-        org.setName("Passwords");
-        org.setCode("PW" + UUID.randomUUID().toString().substring(0, 8));
-        organizationService.createOrganization(org);
         authService.register(RegisterRequest.builder().email(email).password(PASSWORD).name("P")
-                .organizationCode(org.getCode()).build(), null);
+                .organizationName("Acme").build(), null);
     }
 
     @Test

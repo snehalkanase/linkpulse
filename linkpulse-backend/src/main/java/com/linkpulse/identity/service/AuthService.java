@@ -7,19 +7,17 @@ import com.linkpulse.identity.entity.RefreshToken;
 import com.linkpulse.identity.entity.Role;
 import com.linkpulse.identity.entity.User;
 import com.linkpulse.identity.repository.UserRepository;
-import com.linkpulse.shared.exception.BadRequestException;
 import com.linkpulse.shared.exception.ConflictException;
 import com.linkpulse.shared.exception.UnauthorizedException;
 import com.linkpulse.tenancy.entity.OrgRole;
 import com.linkpulse.tenancy.entity.Organization;
 import com.linkpulse.tenancy.entity.WorkspaceRole;
-import com.linkpulse.tenancy.repository.OrganizationRepository;
 import com.linkpulse.tenancy.service.MembershipService;
+import com.linkpulse.tenancy.service.OrganizationService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -27,7 +25,7 @@ import java.util.UUID;
 public class AuthService {
 
     private final UserRepository userRepository;
-    private final OrganizationRepository organizationRepository;
+    private final OrganizationService organizationService;
     private final MembershipService membershipService;
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
@@ -36,11 +34,11 @@ public class AuthService {
     /** Checked when the email is unknown, so that the answer takes as long as for a wrong password. */
     private final String nobodysPasswordHash;
 
-    public AuthService(UserRepository userRepository, OrganizationRepository organizationRepository,
+    public AuthService(UserRepository userRepository, OrganizationService organizationService,
                        MembershipService membershipService, PasswordEncoder passwordEncoder,
                        TokenService tokenService, RefreshTokenService refreshTokenService) {
         this.userRepository = userRepository;
-        this.organizationRepository = organizationRepository;
+        this.organizationService = organizationService;
         this.membershipService = membershipService;
         this.passwordEncoder = passwordEncoder;
         this.tokenService = tokenService;
@@ -48,35 +46,27 @@ public class AuthService {
         this.nobodysPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
+    /** Creates the user together with their own organization. Others join it by invitation (ADR-001). */
     @Transactional
     public Session register(RegisterRequest request, String userAgent) {
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new ConflictException("User with email '" + request.getEmail() + "' already exists.");
         }
-        if (request.getOrganizationCode() == null || request.getOrganizationCode().isBlank()) {
-            throw new BadRequestException("Organization code is required.");
-        }
-        Organization organization = organizationRepository
-                .findByCode(request.getOrganizationCode().trim().toUpperCase(Locale.ROOT))
-                .orElseThrow(() -> new BadRequestException("Invalid organization code"));
-
-        // org.setCode(orgCode);
-        // org.setPlanType("FREE");
-        // Organization savedOrg = organizationRepository.save(org);
+        Organization organization = organizationService.create(request.getOrganizationName());
 
         User user = new User();
         user.setEmail(request.getEmail().toLowerCase());
         user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
         user.setName(request.getName());
-        user.setRole(Role.USER); // The code only lets you join; an owner or admin can raise the role later.
+        user.setRole(Role.ADMIN); // of their own new organization, never of an existing one
         user.setVerified(true);
         user.setOrganization(organization);
 
         User savedUser = userRepository.save(user);
 
-        membershipService.join(organization, savedUser.getId(), OrgRole.MEMBER, WorkspaceRole.MEMBER);
+        membershipService.join(organization, savedUser.getId(), OrgRole.OWNER, WorkspaceRole.ADMIN);
 
-        return startSession(savedUser, organization, OrgRole.MEMBER, userAgent);
+        return startSession(savedUser, organization, OrgRole.OWNER, userAgent);
     }
 
     @Transactional

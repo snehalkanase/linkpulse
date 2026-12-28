@@ -8,6 +8,7 @@ import com.linkpulse.link.entity.Link;
 import com.linkpulse.link.repository.LinkRepository;
 import com.linkpulse.shared.config.AppProperties;
 import com.linkpulse.shared.exception.ConflictException;
+import com.linkpulse.shared.exception.GoneException;
 import com.linkpulse.shared.exception.NotFoundException;
 import com.linkpulse.shared.web.PageResponse;
 import com.linkpulse.tenancy.repository.OrganizationRepository;
@@ -77,8 +78,12 @@ public class LinkService {
 
     @Transactional(readOnly = true)
     public Link getLinkEntityByShortCode(String shortCode) {
-        return linkRepository.findByShortUrl(shortCode)
+        Link link = linkRepository.findByShortUrl(shortCode)
                 .orElseThrow(() -> new NotFoundException("Link not found with code: " + shortCode));
+        if (link.getOrganization().getDeletedAt() != null) {
+            throw new GoneException("This link has been disabled.");
+        }
+        return link;
     }
 
     @Transactional(readOnly = true)

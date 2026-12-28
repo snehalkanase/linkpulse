@@ -4,6 +4,7 @@ import com.jayway.jsonpath.JsonPath;
 import com.linkpulse.TestTenant;
 import com.linkpulse.TestcontainersConfiguration;
 import com.linkpulse.tenancy.entity.WorkspaceRole;
+import com.linkpulse.tenancy.service.OrgContext;
 import com.linkpulse.tenancy.service.TenantContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -141,12 +142,13 @@ class LinkRoleTests {
 
     /** So that a new endpoint can't be added without deciding who may use it. */
     @Test
-    void everyWorkspaceEndpointSaysWhoMayUseIt() {
+    void everyWorkspaceAndOrganizationEndpointSaysWhoMayUseIt() {
         List<HandlerMethod> workspaceEndpoints = endpoints.getHandlerMethods().values().stream()
-                .filter(endpoint -> Arrays.asList(endpoint.getMethod().getParameterTypes()).contains(TenantContext.class))
+                .filter(endpoint -> Arrays.stream(endpoint.getMethod().getParameterTypes())
+                        .anyMatch(type -> type == TenantContext.class || type == OrgContext.class))
                 .toList();
 
-        assertThat(workspaceEndpoints).hasSizeGreaterThanOrEqualTo(8)
+        assertThat(workspaceEndpoints).hasSizeGreaterThanOrEqualTo(11)
                 .allSatisfy(endpoint -> assertThat(endpoint.hasMethodAnnotation(PreAuthorize.class))
                         .as("@PreAuthorize on " + endpoint).isTrue());
     }

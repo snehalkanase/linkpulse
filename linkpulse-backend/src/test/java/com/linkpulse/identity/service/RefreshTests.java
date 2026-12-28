@@ -2,8 +2,6 @@ package com.linkpulse.identity.service;
 
 import com.jayway.jsonpath.JsonPath;
 import com.linkpulse.TestcontainersConfiguration;
-import com.linkpulse.tenancy.entity.Organization;
-import com.linkpulse.tenancy.service.OrganizationService;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import jakarta.servlet.http.Cookie;
@@ -41,9 +39,6 @@ class RefreshTests {
     private MockMvc mvc;
 
     @Autowired
-    private OrganizationService organizationService;
-
-    @Autowired
     private JdbcTemplate jdbc;
 
     private final String email = UUID.randomUUID() + "@example.com";
@@ -52,13 +47,9 @@ class RefreshTests {
 
     @BeforeEach
     void register() throws Exception {
-        Organization org = new Organization();
-        org.setName("Refresh");
-        org.setCode("RF" + UUID.randomUUID().toString().substring(0, 8));
-        organizationService.createOrganization(org);
         registered = send(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
-                {"email":"%s","password":"password1","name":"R","organizationCode":"%s"}"""
-                .formatted(email, org.getCode())));
+                {"email":"%s","password":"password1","name":"R","organizationName":"Acme"}"""
+                .formatted(email)));
         assertThat(registered.getStatus()).isEqualTo(201);
         userId = UUID.fromString(JsonPath.read(registered.getContentAsString(), "$.userId"));
     }

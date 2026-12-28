@@ -1,15 +1,20 @@
 package com.linkpulse;
 
-import com.linkpulse.identity.dto.AuthDTOs.AuthResponse;
-import com.linkpulse.identity.dto.AuthDTOs.RegisterRequest;
+import com.linkpulse.identity.dto.AuthDTOs.LoginRequest;
+import com.linkpulse.identity.entity.Role;
+import com.linkpulse.identity.entity.User;
+import com.linkpulse.identity.repository.UserRepository;
 import com.linkpulse.identity.service.AuthService;
+import com.linkpulse.tenancy.entity.OrgRole;
 import com.linkpulse.tenancy.entity.Organization;
 import com.linkpulse.tenancy.entity.WorkspaceRole;
+import com.linkpulse.tenancy.repository.OrganizationRepository;
+import com.linkpulse.tenancy.service.MembershipService;
 import com.linkpulse.tenancy.service.OrganizationService;
 import com.linkpulse.tenancy.service.WorkspaceService;
 import org.springframework.context.ApplicationContext;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.util.UUID;
@@ -22,30 +27,33 @@ public record TestTenant(UUID organizationId, UUID workspaceId, UUID userId, Str
         implements RequestPostProcessor {
 
     public static TestTenant create(ApplicationContext app) {
-        Organization org = new Organization();
-        org.setName("Test tenant");
-        org.setCode("TT" + UUID.randomUUID().toString().substring(0, 13));
-        UUID organizationId = app.getBean(OrganizationService.class).createOrganization(org).getId();
-
-        UUID workspaceId = app.getBean(WorkspaceService.class).defaultWorkspaceOf(organizationId).getId();
-        return register(app, org.getCode(), organizationId, workspaceId);
+        Organization organization = app.getBean(OrganizationService.class).create("Test tenant");
+        UUID workspaceId = app.getBean(WorkspaceService.class).defaultWorkspaceOf(organization.getId()).getId();
+        return addMember(app, organization, workspaceId, WorkspaceRole.MEMBER);
     }
 
-    /** Someone else in the same workspace, with this workspace role. */
+    /** Someone else in the same organization and its default workspace, with this workspace role. */
     public TestTenant colleague(ApplicationContext app, WorkspaceRole role) {
-        JdbcTemplate jdbc = app.getBean(JdbcTemplate.class);
-        String code = jdbc.queryForObject("SELECT code FROM organizations WHERE id = ?", String.class, organizationId);
-        TestTenant colleague = register(app, code, organizationId, workspaceId);
-        jdbc.update("UPDATE memberships SET role = ? WHERE workspace_id = ? AND user_id = ?",
-                role.name(), workspaceId, colleague.userId);
-        return colleague;
+        Organization organization = app.getBean(OrganizationRepository.class).findById(organizationId).orElseThrow();
+        return addMember(app, organization, workspaceId, role);
     }
 
-    private static TestTenant register(ApplicationContext app, String code, UUID organizationId, UUID workspaceId) {
-        AuthResponse member = app.getBean(AuthService.class).register(RegisterRequest.builder()
-                .email(UUID.randomUUID() + "@example.com").password("password1").name("Tester")
-                .organizationCode(code).build(), null).response();
-        return new TestTenant(organizationId, workspaceId, member.getUserId(), member.getToken());
+    /** Not by signing up, because that creates an organization of their own. The password is "password1". */
+    private static TestTenant addMember(ApplicationContext app, Organization organization, UUID workspaceId,
+                                        WorkspaceRole role) {
+        User user = new User();
+        user.setOrganization(organization);
+        user.setName("Tester");
+        user.setEmail(UUID.randomUUID() + "@example.com");
+        user.setPasswordHash(app.getBean(PasswordEncoder.class).encode("password1"));
+        user.setRole(Role.USER);
+        user.setVerified(true);
+        app.getBean(UserRepository.class).save(user);
+        app.getBean(MembershipService.class).join(organization, user.getId(), OrgRole.MEMBER, role);
+
+        LoginRequest login = LoginRequest.builder().email(user.getEmail()).password("password1").build();
+        String accessToken = app.getBean(AuthService.class).login(login, null).response().getToken();
+        return new TestTenant(organization.getId(), workspaceId, user.getId(), accessToken);
     }
 
     /** The same person, with another workspace selected. */

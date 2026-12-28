@@ -2,8 +2,6 @@ package com.linkpulse.identity.service;
 
 import com.jayway.jsonpath.JsonPath;
 import com.linkpulse.TestcontainersConfiguration;
-import com.linkpulse.tenancy.entity.Organization;
-import com.linkpulse.tenancy.service.OrganizationService;
 import com.nimbusds.jose.jwk.RSAKey;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,9 +33,6 @@ class LoginTokenTests {
     private MockMvc mvc;
 
     @Autowired
-    private OrganizationService organizationService;
-
-    @Autowired
     private JdbcTemplate jdbc;
 
     @Autowired
@@ -50,27 +45,24 @@ class LoginTokenTests {
 
     @BeforeEach
     void register() throws Exception {
-        Organization org = new Organization();
-        org.setName("Tokens");
-        org.setCode("TK" + UUID.randomUUID().toString().substring(0, 8));
-        orgId = organizationService.createOrganization(org).getId();
         registered = send("register", """
-                {"email":"%s","password":"password1","name":"T","organizationCode":"%s"}"""
-                .formatted(email, org.getCode()))
+                {"email":"%s","password":"password1","name":"T","organizationName":"Acme"}"""
+                .formatted(email))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         userId = UUID.fromString(JsonPath.read(registered, "$.userId"));
+        orgId = UUID.fromString(JsonPath.read(registered, "$.organizationId"));
     }
 
     @Test
     void registerReturnsATokenForTheNewUser() throws Exception {
-        assertTokenIsFor(tokenIn(registered), "MEMBER");
+        assertTokenIsFor(tokenIn(registered), "OWNER");
     }
 
     @Test
     void loginReturnsATokenWithTheRoleFromTheMembership() throws Exception {
-        jdbc.update("UPDATE org_members SET role = 'OWNER' WHERE user_id = ?", userId);
+        jdbc.update("UPDATE org_members SET role = 'MEMBER' WHERE user_id = ?", userId);
 
-        assertTokenIsFor(tokenIn(login()), "OWNER");
+        assertTokenIsFor(tokenIn(login()), "MEMBER");
     }
 
     /** Logging out on one device must not end the session on another. */

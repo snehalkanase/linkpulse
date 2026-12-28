@@ -59,10 +59,7 @@ abstract class ClientIpTestSupport {
     }
 
     private Link createLink() {
-        Organization org = new Organization();
-        org.setName("IP test");
-        org.setCode("IP" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
-        organizationService.createOrganization(org);
+        Organization org = organizationService.create("IP test");
 
         Link link = new Link();
         link.setOrganization(org);

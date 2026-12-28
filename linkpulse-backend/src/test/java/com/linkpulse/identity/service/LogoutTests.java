@@ -1,8 +1,6 @@
 package com.linkpulse.identity.service;
 
 import com.linkpulse.TestcontainersConfiguration;
-import com.linkpulse.tenancy.entity.Organization;
-import com.linkpulse.tenancy.service.OrganizationService;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,21 +27,14 @@ class LogoutTests {
     @Autowired
     private MockMvc mvc;
 
-    @Autowired
-    private OrganizationService organizationService;
-
     private final String email = UUID.randomUUID() + "@example.com";
     private String token;
 
     @BeforeEach
     void register() throws Exception {
-        Organization org = new Organization();
-        org.setName("Logout");
-        org.setCode("LO" + UUID.randomUUID().toString().substring(0, 8));
-        organizationService.createOrganization(org);
         token = tokenIn(send(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
-                {"email":"%s","password":"password1","name":"L","organizationCode":"%s"}"""
-                .formatted(email, org.getCode()))));
+                {"email":"%s","password":"password1","name":"L","organizationName":"Acme"}"""
+                .formatted(email))));
     }
 
     @Test

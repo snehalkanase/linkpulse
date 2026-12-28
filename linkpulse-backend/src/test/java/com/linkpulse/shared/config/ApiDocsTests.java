@@ -3,9 +3,11 @@ package com.linkpulse.shared.config;
 import com.linkpulse.link.controller.LinkController;
 import com.linkpulse.link.service.LinkService;
 import com.linkpulse.shared.exception.GlobalExceptionHandler;
+import com.linkpulse.tenancy.controller.OrganizationController;
 import com.linkpulse.tenancy.controller.TenantContextDocs;
 import com.linkpulse.tenancy.controller.TenantContextResolver;
 import com.linkpulse.tenancy.service.MembershipService;
+import com.linkpulse.tenancy.service.OrganizationService;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -42,7 +44,7 @@ class ApiDocsTests {
     /** Deliberately without @Configuration: the main app would find it and lose its database too. */
     @EnableAutoConfiguration(exclude = {
             DataSourceAutoConfiguration.class, HibernateJpaAutoConfiguration.class, FlywayAutoConfiguration.class})
-    @Import({SecurityConfig.class, GlobalExceptionHandler.class, LinkController.class,
+    @Import({SecurityConfig.class, GlobalExceptionHandler.class, LinkController.class, OrganizationController.class,
             TenantContextResolver.class, TenantContextDocs.class})
     static class App {
     }
@@ -55,6 +57,9 @@ class ApiDocsTests {
 
     @MockitoBean
     private LinkService linkService;
+
+    @MockitoBean
+    private OrganizationService organizationService;
 
     @Nested
     @ActiveProfiles("dev")
@@ -77,6 +82,14 @@ class ApiDocsTests {
                     .andExpect(jsonPath(getLink + "[?(@.in == 'header' && @.required == true)].name",
                             contains("X-Workspace-Id")))
                     .andExpect(jsonPath("$.components.schemas.TenantContext").doesNotExist());
+        }
+
+        @Test
+        void docsDoNotAskForTheOrganizationThatComesFromTheLogin(@Autowired MockMvc mvc) throws Exception {
+            mvc.perform(get("/v3/api-docs"))
+                    .andExpect(jsonPath("$.paths['/api/v1/orgs/current'].patch.requestBody").exists())
+                    .andExpect(jsonPath("$.paths['/api/v1/orgs/current'].patch.parameters").doesNotExist())
+                    .andExpect(jsonPath("$.components.schemas.OrgContext").doesNotExist());
         }
     }
 

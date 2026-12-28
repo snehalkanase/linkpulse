@@ -1,5 +1,6 @@
 package com.linkpulse.shared.config;
 
+import com.linkpulse.TestTenant;
 import com.linkpulse.TestcontainersConfiguration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -11,7 +12,6 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -35,9 +35,8 @@ class SecurityConfigTests {
     private ApplicationContext context;
 
     @Test
-    @WithMockUser
     void requestsGoThroughSpringSecurityWithoutASession() throws Exception {
-        var result = mvc.perform(get("/api/organizations"))
+        var result = mvc.perform(get("/api/v1/me").with(TestTenant.create(context)))
                 .andExpect(status().isOk())
                 .andExpect(header().string("X-Content-Type-Options", "nosniff"))
                 .andReturn();

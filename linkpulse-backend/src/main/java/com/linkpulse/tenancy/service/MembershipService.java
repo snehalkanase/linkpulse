@@ -27,12 +27,17 @@ public class MembershipService {
     private final MembershipRepository membershipRepository;
     private final WorkspaceRepository workspaceRepository;
 
-    /** The user's role in the organization. Someone who was removed from it gets a 403. */
+    /** The user's role. A 403 for someone who was removed, and for everyone once the organization is deleted. */
     @Transactional(readOnly = true)
     public OrgRole requireOrgRole(UUID organizationId, UUID userId) {
-        return orgMemberRepository.findByOrganizationIdAndUserId(organizationId, userId)
+        return orgMemberRepository.findActive(organizationId, userId)
                 .map(OrgMember::getRole)
                 .orElseThrow(() -> new ForbiddenException("You are no longer a member of this organization."));
+    }
+
+    @Transactional(readOnly = true)
+    public OrgContext enterOrganization(UUID organizationId, UUID userId) {
+        return new OrgContext(userId, organizationId, requireOrgRole(organizationId, userId));
     }
 
     /**
@@ -66,7 +71,7 @@ public class MembershipService {
 
     /** Empty for someone outside the organization, even if they still have a membership of the workspace. */
     private Optional<WorkspaceRole> roleIn(UUID workspaceId, UUID organizationId, UUID userId) {
-        return orgMemberRepository.findByOrganizationIdAndUserId(organizationId, userId)
+        return orgMemberRepository.findActive(organizationId, userId)
                 .flatMap(member -> member.getRole().isAdminOfEveryWorkspace()
                         ? Optional.of(WorkspaceRole.ADMIN)
                         : membershipRepository.findByWorkspaceIdAndUserId(workspaceId, userId)

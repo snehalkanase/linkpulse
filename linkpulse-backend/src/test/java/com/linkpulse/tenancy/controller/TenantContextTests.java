@@ -1,8 +1,7 @@
 package com.linkpulse.tenancy.controller;
 
-import com.jayway.jsonpath.JsonPath;
+import com.linkpulse.TestTenant;
 import com.linkpulse.TestcontainersConfiguration;
-import com.linkpulse.tenancy.entity.Organization;
 import com.linkpulse.tenancy.service.OrganizationService;
 import com.linkpulse.tenancy.service.TenantContext;
 import org.junit.jupiter.api.BeforeEach;
@@ -12,6 +11,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -23,7 +23,6 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.UUID;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -48,6 +47,9 @@ class TenantContextTests {
     private MockMvc mvc;
 
     @Autowired
+    private ApplicationContext app;
+
+    @Autowired
     private OrganizationService organizationService;
 
     @Autowired
@@ -59,16 +61,12 @@ class TenantContextTests {
     private String accessToken;
 
     @BeforeEach
-    void register() throws Exception {
-        Organization org = newOrganization();
-        orgId = org.getId();
-        defaultWorkspace = defaultWorkspaceOf(orgId);
-        String registered = mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
-                        {"email":"%s@example.com","password":"password1","name":"T","organizationCode":"%s"}"""
-                        .formatted(UUID.randomUUID(), org.getCode())))
-                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
-        userId = UUID.fromString(JsonPath.read(registered, "$.userId"));
-        accessToken = JsonPath.read(registered, "$.token");
+    void createMember() {
+        TestTenant member = TestTenant.create(app);
+        orgId = member.organizationId();
+        defaultWorkspace = member.workspaceId();
+        userId = member.userId();
+        accessToken = member.accessToken();
     }
 
     @Test
@@ -103,7 +101,7 @@ class TenantContextTests {
     void nobodyEntersAnotherOrganizationsWorkspaceOrOneThatDoesNotExist(String orgRole) throws Exception {
         jdbc.update("UPDATE org_members SET role = ? WHERE user_id = ?", orgRole, userId);
 
-        expectNoAccess(defaultWorkspaceOf(newOrganization().getId()));
+        expectNoAccess(defaultWorkspaceOf(organizationService.create("Other").getId()));
         expectNoAccess(UUID.randomUUID());
     }
 
@@ -165,13 +163,6 @@ class TenantContextTests {
     private ResultActions tenant(String workspaceHeader) throws Exception {
         return mvc.perform(get("/api/test/tenant").header("Authorization", "Bearer " + accessToken)
                 .header("X-Workspace-Id", workspaceHeader));
-    }
-
-    private Organization newOrganization() {
-        Organization org = new Organization();
-        org.setName("Tenant");
-        org.setCode("TC" + UUID.randomUUID().toString().substring(0, 8));
-        return organizationService.createOrganization(org);
     }
 
     private UUID defaultWorkspaceOf(UUID organizationId) {

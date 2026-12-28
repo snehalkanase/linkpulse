@@ -33,8 +33,8 @@ public class AuthDTOs {
         private String name;
 
         @NotBlank
-        @Size(max = 50)
-        private String organizationCode;
+        @Size(max = 255)
+        private String organizationName;
     }
 
     @Data

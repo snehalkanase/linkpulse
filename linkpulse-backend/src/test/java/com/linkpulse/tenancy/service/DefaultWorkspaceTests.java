@@ -1,7 +1,6 @@
 package com.linkpulse.tenancy.service;
 
 import com.linkpulse.TestcontainersConfiguration;
-import com.linkpulse.tenancy.entity.Organization;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -25,11 +24,7 @@ class DefaultWorkspaceTests {
 
     @Test
     void newOrganizationGetsADefaultWorkspace() {
-        Organization org = new Organization();
-        org.setName("New org");
-        org.setCode("WS" + UUID.randomUUID().toString().substring(0, 8));
-
-        UUID orgId = organizationService.createOrganization(org).getId();
+        UUID orgId = organizationService.create("New org").getId();
 
         assertThat(jdbc.queryForList(
                 "SELECT name || ':' || slug FROM workspaces WHERE organization_id = ?", String.class, orgId))

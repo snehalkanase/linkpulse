@@ -5,21 +5,23 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.time.Instant;
 
 @Entity
-@Table(name = "organizations", uniqueConstraints = @UniqueConstraint(name = "uk_organization_code", columnNames = "code"))
+@Table(name = "organizations")
 @Getter
 @Setter
 public class Organization extends BaseEntity {
-
-    @Column(nullable = false, unique = true, length = 50)
-    private String code;
 
     @Column(nullable = false)
     private String name;
 
     @Column(name = "plan_type")
-    private String planType;
+    private String planType = "FREE";
+
+    /** Set when an owner deleted the organization. Its data stays, but nobody can use it. */
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
 
     // No collections of users, keys, domains or links here: they were never read, they made
     // the modules depend on each other in a cycle, and they serialised into endless JSON.

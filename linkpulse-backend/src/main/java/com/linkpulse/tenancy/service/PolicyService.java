@@ -24,6 +24,22 @@ public class PolicyService {
         MANAGE_ALL_LINKS
     }
 
+    public enum OrgAction {
+        /** See its name. */
+        VIEW,
+        /** Change its settings. */
+        MANAGE,
+        DELETE
+    }
+
+    public boolean allowsInOrganization(OrgContext org, OrgAction action) {
+        return switch (org.role()) {
+            case OWNER -> true;
+            case ADMIN -> action != OrgAction.DELETE;
+            case MEMBER -> action == OrgAction.VIEW;
+        };
+    }
+
     public boolean allows(TenantContext tenant, Action action) {
         return switch (tenant.role()) {
             case ADMIN -> true;

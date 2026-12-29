@@ -6,6 +6,7 @@ import com.linkpulse.TestTenant;
 import com.linkpulse.TestcontainersConfiguration;
 import com.linkpulse.tenancy.entity.WorkspaceRole;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -23,6 +24,11 @@ import org.springframework.test.web.servlet.ResultActions;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -140,6 +146,17 @@ class WorkspaceTests {
                 .andExpect(jsonPath("$.slug").value("main"));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"{}", "{\"name\":null,\"slug\":null}"})
+    void whatIsLeftOutStaysTheSame(String body) throws Exception {
+        Map<String, Object> before = stored(member.workspaceId());
+
+        mvc.perform(patch(path(member.workspaceId())).with(owner).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk());
+
+        assertThat(stored(member.workspaceId())).isEqualTo(before);
+    }
+
     @Test
     void nothingElseCanBeChanged() throws Exception {
         Map<String, Object> before = stored(member.workspaceId());
@@ -233,6 +250,21 @@ class WorkspaceTests {
         TestTenant elsewhere = TestTenant.create(app);
         jdbc.update("UPDATE org_members SET role = 'OWNER' WHERE user_id = ?", elsewhere.userId());
         create(elsewhere, "Clients", "clients").andExpect(status().isCreated());
+    }
+
+    /** Both can pass the check before either is saved, so the database has the last word. */
+    @RepeatedTest(5)
+    void twoCreatedAtOnceCannotShareASlug() throws Exception {
+        CyclicBarrier start = new CyclicBarrier(2);
+        Callable<Integer> request = () -> {
+            start.await();
+            return create(owner, "Clients", "clients").andReturn().getResponse().getStatus();
+        };
+        try (ExecutorService threads = Executors.newFixedThreadPool(2)) {
+            List<Future<Integer>> results = List.of(threads.submit(request), threads.submit(request));
+            assertThat(List.of(results.get(0).get(), results.get(1).get())).containsExactlyInAnyOrder(201, 409);
+        }
+        mvc.perform(get(WORKSPACES).with(owner)).andExpect(jsonPath("$[*].slug", contains("clients", "default")));
     }
 
     @Test

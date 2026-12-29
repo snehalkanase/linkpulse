@@ -131,7 +131,7 @@ class OrganizationTests {
         mvc.perform(delete(CURRENT).with(owner)).andExpect(status().isNoContent());
 
         for (TestTenant caller : List.of(member, admin, owner)) { // their access tokens are still valid
-            for (String path : List.of(CURRENT, "/api/v1/me", "/api/v1/links")) {
+            for (String path : List.of(CURRENT, "/api/v1/me", "/api/v1/workspaces", "/api/v1/links")) {
                 mvc.perform(get(path).with(caller)).andExpect(status().isForbidden());
             }
         }

@@ -3,7 +3,9 @@ package com.linkpulse;
 import com.jayway.jsonpath.JsonPath;
 import com.linkpulse.link.dto.CreateLinkRequest;
 import com.linkpulse.link.dto.UpdateLinkRequest;
+import com.linkpulse.tenancy.dto.CreateWorkspaceRequest;
 import com.linkpulse.tenancy.dto.RenameOrganizationRequest;
+import com.linkpulse.tenancy.dto.UpdateWorkspaceRequest;
 import com.linkpulse.tenancy.service.OrgContext;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
@@ -62,7 +64,9 @@ class TenantIsolationTests {
     private static final Map<Class<?>, String> BODIES = Map.of(
             CreateLinkRequest.class, "{\"originalUrl\":\"https://example.com\"}",
             UpdateLinkRequest.class, "{\"title\":\"Changed\"}",
-            RenameOrganizationRequest.class, "{\"name\":\"Changed\"}");
+            RenameOrganizationRequest.class, "{\"name\":\"Changed\"}",
+            CreateWorkspaceRequest.class, "{\"name\":\"New\",\"slug\":\"new\"}",
+            UpdateWorkspaceRequest.class, "{\"name\":\"Changed\"}");
 
     @Autowired
     private MockMvc mvc;
@@ -106,7 +110,9 @@ class TenantIsolationTests {
 
         MockHttpServletResponse response = send(endpoint, handler, victim, linkId, stranger);
         if (endpoint.contains("{")) {
-            assertThat(response.getStatus()).as(endpoint + " with someone else's id").isEqualTo(404);
+            // ADR-001: 403 for a workspace, 404 for something inside one.
+            assertThat(response.getStatus()).as(endpoint + " with someone else's id")
+                    .isEqualTo(endpoint.contains("{workspaceId}") ? 403 : 404);
         } else {
             assertThat(response.getStatus()).as(endpoint + " in their own workspace").isBetween(200, 299);
             assertThat(response.getContentAsString()).as(endpoint + " in their own workspace")
@@ -124,7 +130,8 @@ class TenantIsolationTests {
     private MockHttpServletResponse send(String endpoint, HandlerMethod handler, TestTenant victim, UUID linkId,
                                          TestTenant caller) throws Exception {
         String[] methodAndPath = endpoint.split(" ");
-        String url = methodAndPath[1].replace("/links/{id}", "/links/" + linkId);
+        String url = methodAndPath[1].replace("/links/{id}", "/links/" + linkId)
+                .replace("{workspaceId}", victim.workspaceId().toString());
         if (url.contains("{")) {
             fail("This test doesn't know which id to use in " + endpoint + ". Add it to send().");
         }
@@ -133,7 +140,8 @@ class TenantIsolationTests {
                 .param("orgId", victim.organizationId().toString())
                 .param("workspaceId", victim.workspaceId().toString())
                 .param("userId", victim.userId().toString())
-                .param("linkId", linkId.toString());
+                .param("linkId", linkId.toString())
+                .param("force", "true"); // deletes a workspace that has links
         for (MethodParameter parameter : handler.getMethodParameters()) {
             if (parameter.hasParameterAnnotation(RequestBody.class)) {
                 String body = BODIES.get(parameter.getParameterType());

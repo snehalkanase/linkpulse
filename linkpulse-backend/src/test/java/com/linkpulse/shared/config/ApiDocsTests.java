@@ -6,8 +6,10 @@ import com.linkpulse.shared.exception.GlobalExceptionHandler;
 import com.linkpulse.tenancy.controller.OrganizationController;
 import com.linkpulse.tenancy.controller.TenantContextDocs;
 import com.linkpulse.tenancy.controller.TenantContextResolver;
+import com.linkpulse.tenancy.controller.WorkspaceController;
 import com.linkpulse.tenancy.service.MembershipService;
 import com.linkpulse.tenancy.service.OrganizationService;
+import com.linkpulse.tenancy.service.WorkspaceService;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -45,6 +47,7 @@ class ApiDocsTests {
     @EnableAutoConfiguration(exclude = {
             DataSourceAutoConfiguration.class, HibernateJpaAutoConfiguration.class, FlywayAutoConfiguration.class})
     @Import({SecurityConfig.class, GlobalExceptionHandler.class, LinkController.class, OrganizationController.class,
+            WorkspaceController.class,
             TenantContextResolver.class, TenantContextDocs.class})
     static class App {
     }
@@ -60,6 +63,9 @@ class ApiDocsTests {
 
     @MockitoBean
     private OrganizationService organizationService;
+
+    @MockitoBean
+    private WorkspaceService workspaceService;
 
     @Nested
     @ActiveProfiles("dev")
@@ -90,6 +96,15 @@ class ApiDocsTests {
                     .andExpect(jsonPath("$.paths['/api/v1/orgs/current'].patch.requestBody").exists())
                     .andExpect(jsonPath("$.paths['/api/v1/orgs/current'].patch.parameters").doesNotExist())
                     .andExpect(jsonPath("$.components.schemas.OrgContext").doesNotExist());
+        }
+
+        @Test
+        void docsAskForTheWorkspaceInThePathWhereThereIsOne(@Autowired MockMvc mvc) throws Exception {
+            String deleteWorkspace = "$.paths['/api/v1/workspaces/{workspaceId}'].delete.parameters";
+            mvc.perform(get("/v3/api-docs"))
+                    .andExpect(jsonPath(deleteWorkspace + "[*].name", containsInAnyOrder("workspaceId", "force")))
+                    .andExpect(jsonPath(deleteWorkspace + "[?(@.in == 'path' && @.required == true)].name",
+                            contains("workspaceId")));
         }
     }
 

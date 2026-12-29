@@ -10,6 +10,7 @@ import com.linkpulse.identity.service.RefreshTokenService;
 import com.linkpulse.identity.service.Session;
 import com.linkpulse.link.service.LinkService;
 import com.linkpulse.shared.config.SecurityConfig;
+import com.linkpulse.tenancy.entity.OrgRole;
 import com.linkpulse.tenancy.entity.WorkspaceRole;
 import com.linkpulse.tenancy.service.MembershipService;
 import com.linkpulse.tenancy.service.PolicyService;
@@ -78,7 +79,7 @@ class RequestValidationTests {
     @BeforeEach
     void callerIsAMember() {
         when(membershipService.enterWorkspace(any(), any())).thenReturn(new TenantContext(
-                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), WorkspaceRole.MEMBER));
+                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), WorkspaceRole.MEMBER, OrgRole.MEMBER));
     }
 
     static Stream<Arguments> invalidFields() {

@@ -14,10 +14,10 @@ public interface MembershipRepository extends BaseRepository<Membership, UUID> {
 
     Optional<Membership> findByWorkspaceIdAndUserId(UUID workspaceId, UUID userId);
 
-    /** With their workspaces, in one query. */
+    /** With their workspaces, in one query. Not the ones that were deleted. */
     @Query("""
             select m from Membership m join fetch m.workspace w
-            where w.organization.id = :organizationId and m.userId = :userId
+            where w.organization.id = :organizationId and m.userId = :userId and w.deletedAt is null
             order by w.name""")
     List<Membership> findInOrganization(UUID organizationId, UUID userId);
 }

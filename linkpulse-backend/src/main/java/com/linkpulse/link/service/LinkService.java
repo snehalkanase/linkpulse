@@ -80,7 +80,7 @@ public class LinkService {
     public Link getLinkEntityByShortCode(String shortCode) {
         Link link = linkRepository.findByShortUrl(shortCode)
                 .orElseThrow(() -> new NotFoundException("Link not found with code: " + shortCode));
-        if (link.getOrganization().getDeletedAt() != null) {
+        if (link.getOrganization().getDeletedAt() != null || link.getWorkspace().getDeletedAt() != null) {
             throw new GoneException("This link has been disabled.");
         }
         return link;

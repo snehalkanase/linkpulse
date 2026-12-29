@@ -7,6 +7,7 @@ import com.linkpulse.link.repository.LinkRepository;
 import com.linkpulse.link.service.LinkService;
 import com.linkpulse.shared.config.AppProperties;
 import com.linkpulse.shared.config.SecurityConfig;
+import com.linkpulse.tenancy.entity.OrgRole;
 import com.linkpulse.tenancy.entity.WorkspaceRole;
 import com.linkpulse.tenancy.repository.OrganizationRepository;
 import com.linkpulse.tenancy.repository.WorkspaceRepository;
@@ -82,7 +83,7 @@ class LinkListTests {
     @BeforeEach
     void oneLinkOutOfFortyOne() {
         when(membershipService.enterWorkspace(WORKSPACE_ID, USER_ID)).thenReturn(
-                new TenantContext(USER_ID, UUID.randomUUID(), WORKSPACE_ID, WorkspaceRole.VIEWER));
+                new TenantContext(USER_ID, UUID.randomUUID(), WORKSPACE_ID, WorkspaceRole.VIEWER, OrgRole.MEMBER));
         Link link = new Link();
         link.setId(UUID.randomUUID());
         link.setShortUrl("abc123");

@@ -5,6 +5,7 @@ import com.linkpulse.identity.repository.UserRepository;
 import com.linkpulse.link.dto.CreateLinkRequest;
 import com.linkpulse.link.repository.LinkRepository;
 import com.linkpulse.shared.config.AppProperties;
+import com.linkpulse.tenancy.entity.OrgRole;
 import com.linkpulse.tenancy.entity.WorkspaceRole;
 import com.linkpulse.tenancy.repository.OrganizationRepository;
 import com.linkpulse.tenancy.repository.WorkspaceRepository;
@@ -34,7 +35,7 @@ class LinkServiceTests {
         String url = "https://example.com/" + "x".repeat(400);
 
         TenantContext tenant = new TenantContext(
-                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), WorkspaceRole.MEMBER);
+                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), WorkspaceRole.MEMBER, OrgRole.MEMBER);
 
         var response = linkService.createLink(CreateLinkRequest.builder().originalUrl(url).build(), tenant);
 

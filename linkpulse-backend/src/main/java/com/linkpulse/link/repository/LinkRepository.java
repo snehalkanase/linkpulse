@@ -18,12 +18,14 @@ public interface LinkRepository extends BaseRepository<Link, UUID> {
     Optional<Link> findByIdAndWorkspaceId(UUID id, UUID workspaceId);
 
     /** Across all workspaces, for the public redirect. */
-    @EntityGraph(attributePaths = "organization")
+    @EntityGraph(attributePaths = {"organization", "workspace"})
     Optional<Link> findByShortUrl(String shortUrl);
 
     boolean existsByShortUrl(String shortUrl);
 
     Page<Link> findByCreatedById(UUID userId, Pageable pageable);
+
+    long countByWorkspaceId(UUID workspaceId);
 
     Page<Link> findByWorkspaceId(UUID workspaceId, Pageable pageable);
 

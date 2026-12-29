@@ -10,7 +10,9 @@ import java.util.UUID;
 
 @Repository
 public interface WorkspaceRepository extends BaseRepository<Workspace, UUID> {
-    Optional<Workspace> findByOrganizationIdAndSlug(UUID organizationId, String slug);
+    Optional<Workspace> findByOrganizationIdAndSlugAndDeletedAtIsNull(UUID organizationId, String slug);
 
-    List<Workspace> findByOrganizationIdOrderByName(UUID organizationId);
+    Optional<Workspace> findByIdAndDeletedAtIsNull(UUID id);
+
+    List<Workspace> findByOrganizationIdAndDeletedAtIsNullOrderByName(UUID organizationId);
 }

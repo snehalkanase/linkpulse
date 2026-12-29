@@ -148,7 +148,7 @@ class LinkRoleTests {
                         .anyMatch(type -> type == TenantContext.class || type == OrgContext.class))
                 .toList();
 
-        assertThat(workspaceEndpoints).hasSizeGreaterThanOrEqualTo(11)
+        assertThat(workspaceEndpoints).hasSizeGreaterThanOrEqualTo(16)
                 .allSatisfy(endpoint -> assertThat(endpoint.hasMethodAnnotation(PreAuthorize.class))
                         .as("@PreAuthorize on " + endpoint).isTrue());
     }

@@ -5,10 +5,11 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.time.Instant;
+
 /** The tenant boundary: product data belongs to a workspace, not to the organization (ADR-001). */
 @Entity
-@Table(name = "workspaces", uniqueConstraints =
-        @UniqueConstraint(name = "uk_workspaces_org_slug", columnNames = {"organization_id", "slug"}))
+@Table(name = "workspaces")
 @Getter
 @Setter
 public class Workspace extends BaseEntity {
@@ -23,8 +24,13 @@ public class Workspace extends BaseEntity {
     @Column(nullable = false)
     private String name;
 
+    /** Unique among the organization's workspaces, not counting deleted ones (V8.2). */
     @Column(nullable = false, length = 63)
     private String slug;
+
+    /** Set when the workspace was deleted. Its data stays, but nobody can use it. */
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
 
     /** The workspace every organization starts with; V4 creates the same one for older organizations. */
     public static Workspace defaultFor(Organization organization) {

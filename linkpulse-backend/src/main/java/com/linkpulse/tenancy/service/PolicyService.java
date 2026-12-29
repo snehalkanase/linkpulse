@@ -1,6 +1,7 @@
 package com.linkpulse.tenancy.service;
 
 import com.linkpulse.shared.exception.ForbiddenException;
+import com.linkpulse.tenancy.entity.WorkspaceRole;
 import org.springframework.stereotype.Service;
 
 import java.util.UUID;
@@ -16,6 +17,12 @@ import java.util.UUID;
 public class PolicyService {
 
     public enum Action {
+        /** See its name and slug. */
+        VIEW_WORKSPACE,
+        /** Change its name and slug. */
+        MANAGE_WORKSPACE,
+        /** Only for owners and admins of the organization. */
+        DELETE_WORKSPACE,
         /** Links, their analytics and the AI summary. */
         VIEW_LINKS,
         /** Create links and change your own. */
@@ -27,7 +34,7 @@ public class PolicyService {
     public enum OrgAction {
         /** See its name. */
         VIEW,
-        /** Change its settings. */
+        /** Change its settings, and create workspaces. */
         MANAGE,
         DELETE
     }
@@ -41,10 +48,11 @@ public class PolicyService {
     }
 
     public boolean allows(TenantContext tenant, Action action) {
-        return switch (tenant.role()) {
-            case ADMIN -> true;
-            case MEMBER -> action == Action.VIEW_LINKS || action == Action.MANAGE_OWN_LINKS;
-            case VIEWER -> action == Action.VIEW_LINKS;
+        return switch (action) {
+            case VIEW_WORKSPACE, VIEW_LINKS -> true;
+            case MANAGE_OWN_LINKS -> tenant.role() != WorkspaceRole.VIEWER;
+            case MANAGE_ALL_LINKS, MANAGE_WORKSPACE -> tenant.role() == WorkspaceRole.ADMIN;
+            case DELETE_WORKSPACE -> tenant.orgRole().isAdminOfEveryWorkspace();
         };
     }
 

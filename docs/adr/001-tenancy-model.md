@@ -48,14 +48,15 @@ A user is a global identity: one account, one email address. They can belong to 
 | Create links | No | Yes | Yes | Yes |
 | Edit, pause and delete links they created | No | Yes | Yes | Yes |
 | Edit, pause and delete other people's links | No | No | Yes | Yes |
-| See the organization | Yes | Yes | Yes | Yes |
-| Manage the organization's settings and workspaces | No | No | No | Yes |
+| See the workspace and the organization | Yes | Yes | Yes | Yes |
+| Change the workspace's name and slug | No | No | Yes | Yes |
+| Create and delete workspaces, manage the organization's settings | No | No | No | Yes |
 | Delete the organization | No | No | No | `OWNER` only |
 
 - The action is refused with **403**. The role is read from the database for every request, so a change applies at once.
 - A link without a known creator can only be changed by the last two columns.
 - `PolicyService` holds these rules. Each endpoint names the action it needs with `@PreAuthorize`, and a test fails if a workspace endpoint has none.
-- Deleting an organization ends everyone's access and stops its short links, but keeps its data, so a mistake can be undone in the database.
+- Deleting an organization or a workspace ends everyone's access and stops its short links, but keeps its data, so a mistake can be undone in the database. A workspace with links is only deleted with `?force=true`.
 
 ### Data isolation: shared schema, keyed by `workspace_id`
 

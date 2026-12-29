@@ -13,17 +13,20 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.stereotype.Component;
 import org.springframework.web.bind.support.WebDataBinderFactory;
 import org.springframework.web.context.request.NativeWebRequest;
+import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
+import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
  * Fills in {@link TenantContext} and {@link OrgContext} parameters of controller methods. The user
- * and organization come from the verified access token, and the X-Workspace-Id header says which
- * of their workspaces they want.
+ * and organization come from the verified access token. The {workspaceId} in the path says which of
+ * their workspaces they want or, for endpoints without one, the X-Workspace-Id header.
  */
 @Component
 @RequiredArgsConstructor
@@ -31,6 +34,8 @@ public class TenantContextResolver implements HandlerMethodArgumentResolver, Web
 
     /** Also allowed for browsers in CorsConfig. */
     public static final String WORKSPACE_HEADER = "X-Workspace-Id";
+
+    static final String WORKSPACE_IN_PATH = "workspaceId";
 
     private final MembershipService membershipService;
 
@@ -63,14 +68,22 @@ public class TenantContextResolver implements HandlerMethodArgumentResolver, Web
     }
 
     private static UUID selectedWorkspace(NativeWebRequest request) {
+        if (request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE, RequestAttributes.SCOPE_REQUEST)
+                instanceof Map<?, ?> path && path.get(WORKSPACE_IN_PATH) instanceof String id) {
+            return workspaceId(id, "The id in the path");
+        }
         String header = request.getHeader(WORKSPACE_HEADER);
         if (header == null || header.isBlank()) {
             throw new BadRequestException("The " + WORKSPACE_HEADER + " header is required.");
         }
+        return workspaceId(header.trim(), "The " + WORKSPACE_HEADER + " header");
+    }
+
+    private static UUID workspaceId(String value, String source) {
         try {
-            return UUID.fromString(header.trim());
+            return UUID.fromString(value);
         } catch (IllegalArgumentException e) {
-            throw new BadRequestException("The " + WORKSPACE_HEADER + " header must be a workspace id.");
+            throw new BadRequestException(source + " must be a workspace id.");
         }
     }
 }

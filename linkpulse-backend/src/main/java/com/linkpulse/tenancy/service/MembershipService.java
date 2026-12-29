@@ -47,7 +47,7 @@ public class MembershipService {
     @Transactional(readOnly = true)
     public List<WorkspaceAccess> workspacesOf(UUID organizationId, UUID userId, OrgRole orgRole) {
         if (orgRole.isAdminOfEveryWorkspace()) {
-            return workspaceRepository.findByOrganizationIdOrderByName(organizationId).stream()
+            return workspaceRepository.findByOrganizationIdAndDeletedAtIsNullOrderByName(organizationId).stream()
                     .map(workspace -> WorkspaceAccess.of(workspace, WorkspaceRole.ADMIN))
                     .toList();
         }
@@ -58,24 +58,24 @@ public class MembershipService {
 
     /**
      * Checks that the user may work in the workspace, and gives their role in it. A workspace that
-     * doesn't exist gets the same 403 as someone else's, so that nobody can find out which ids exist.
+     * doesn't exist, or was deleted, gets the same 403 as someone else's, so that nobody can find out
+     * which ids exist.
      */
     @Transactional(readOnly = true)
     public TenantContext enterWorkspace(UUID workspaceId, UUID userId) {
-        return workspaceRepository.findById(workspaceId)
+        return workspaceRepository.findByIdAndDeletedAtIsNull(workspaceId)
                 .map(workspace -> workspace.getOrganization().getId())
-                .flatMap(organizationId -> roleIn(workspaceId, organizationId, userId)
-                        .map(role -> new TenantContext(userId, organizationId, workspaceId, role)))
+                .flatMap(organizationId -> orgMemberRepository.findActive(organizationId, userId)
+                        .map(OrgMember::getRole)
+                        .flatMap(orgRole -> roleIn(workspaceId, userId, orgRole).map(role ->
+                                new TenantContext(userId, organizationId, workspaceId, role, orgRole))))
                 .orElseThrow(() -> new ForbiddenException("You don't have access to this workspace."));
     }
 
-    /** Empty for someone outside the organization, even if they still have a membership of the workspace. */
-    private Optional<WorkspaceRole> roleIn(UUID workspaceId, UUID organizationId, UUID userId) {
-        return orgMemberRepository.findActive(organizationId, userId)
-                .flatMap(member -> member.getRole().isAdminOfEveryWorkspace()
-                        ? Optional.of(WorkspaceRole.ADMIN)
-                        : membershipRepository.findByWorkspaceIdAndUserId(workspaceId, userId)
-                                .map(Membership::getRole));
+    private Optional<WorkspaceRole> roleIn(UUID workspaceId, UUID userId, OrgRole orgRole) {
+        return orgRole.isAdminOfEveryWorkspace()
+                ? Optional.of(WorkspaceRole.ADMIN)
+                : membershipRepository.findByWorkspaceIdAndUserId(workspaceId, userId).map(Membership::getRole);
     }
 
     /** Adds the user to the organization and to its default workspace. */

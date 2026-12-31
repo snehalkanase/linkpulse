@@ -33,6 +33,6 @@ public class MeService {
         return new MeResponse(
                 new UserInfo(userId, user.getEmail(), user.getName()),
                 new OrganizationInfo(organization.getId(), organization.getName(), role),
-                membershipService.workspacesOf(organization.getId(), userId, role));
+                membershipService.workspacesOf(userId));
     }
 }

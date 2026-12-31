@@ -21,6 +21,8 @@ public class PolicyService {
         VIEW_WORKSPACE,
         /** Change its name and slug. */
         MANAGE_WORKSPACE,
+        /** Invite people, and see and revoke invitations. */
+        MANAGE_MEMBERS,
         /** Only for owners and admins of the organization. */
         DELETE_WORKSPACE,
         /** Links, their analytics and the AI summary. */
@@ -51,7 +53,7 @@ public class PolicyService {
         return switch (action) {
             case VIEW_WORKSPACE, VIEW_LINKS -> true;
             case MANAGE_OWN_LINKS -> tenant.role() != WorkspaceRole.VIEWER;
-            case MANAGE_ALL_LINKS, MANAGE_WORKSPACE -> tenant.role() == WorkspaceRole.ADMIN;
+            case MANAGE_ALL_LINKS, MANAGE_WORKSPACE, MANAGE_MEMBERS -> tenant.role() == WorkspaceRole.ADMIN;
             case DELETE_WORKSPACE -> tenant.orgRole().isAdminOfEveryWorkspace();
         };
     }

@@ -3,6 +3,7 @@ package com.linkpulse.identity.service;
 import com.linkpulse.identity.dto.AuthDTOs.LoginRequest;
 import com.linkpulse.identity.repository.UserRepository;
 import com.linkpulse.shared.exception.UnauthorizedException;
+import com.linkpulse.tenancy.service.InvitationService;
 import com.linkpulse.tenancy.service.MembershipService;
 import com.linkpulse.tenancy.service.OrganizationService;
 import org.junit.jupiter.api.Test;
@@ -22,7 +23,8 @@ class AuthServiceTests {
         PasswordEncoder encoder = mock(PasswordEncoder.class);
         when(encoder.encode(any())).thenReturn("hash of nobody's password");
         AuthService service = new AuthService(mock(UserRepository.class), mock(OrganizationService.class),
-                mock(MembershipService.class), encoder, mock(TokenService.class), mock(RefreshTokenService.class));
+                mock(MembershipService.class), encoder, mock(TokenService.class), mock(RefreshTokenService.class),
+                mock(InvitationService.class));
 
         assertThatThrownBy(() -> service.login(
                 LoginRequest.builder().email("nobody@example.com").password("guess").build(), null))

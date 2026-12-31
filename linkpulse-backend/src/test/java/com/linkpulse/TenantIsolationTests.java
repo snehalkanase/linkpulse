@@ -4,6 +4,7 @@ import com.jayway.jsonpath.JsonPath;
 import com.linkpulse.link.dto.CreateLinkRequest;
 import com.linkpulse.link.dto.UpdateLinkRequest;
 import com.linkpulse.tenancy.dto.CreateWorkspaceRequest;
+import com.linkpulse.tenancy.dto.InviteRequest;
 import com.linkpulse.tenancy.dto.RenameOrganizationRequest;
 import com.linkpulse.tenancy.dto.UpdateWorkspaceRequest;
 import com.linkpulse.tenancy.service.OrgContext;
@@ -20,7 +21,9 @@ import org.springframework.core.MethodParameter;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mail.MailSender;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -58,7 +61,8 @@ class TenantIsolationTests {
             "POST /api/v1/auth/login", "public",
             "POST /api/v1/auth/refresh", "public",
             "POST /api/v1/auth/logout", "public",
-            "GET /api/v1/me", "only about the caller, see MeTests");
+            "GET /api/v1/me", "only about the caller, see MeTests",
+            "POST /api/v1/invitations/{token}/accept", "the token decides, see InvitationTests");
 
     /** A valid body for each request type. */
     private static final Map<Class<?>, String> BODIES = Map.of(
@@ -66,7 +70,12 @@ class TenantIsolationTests {
             UpdateLinkRequest.class, "{\"title\":\"Changed\"}",
             RenameOrganizationRequest.class, "{\"name\":\"Changed\"}",
             CreateWorkspaceRequest.class, "{\"name\":\"New\",\"slug\":\"new\"}",
-            UpdateWorkspaceRequest.class, "{\"name\":\"Changed\"}");
+            UpdateWorkspaceRequest.class, "{\"name\":\"Changed\"}",
+            InviteRequest.class, "{\"email\":\"invited@example.com\",\"role\":\"VIEWER\"}");
+
+    /** Inviting someone sends an email. */
+    @MockitoBean
+    private MailSender mailSender;
 
     @Autowired
     private MockMvc mvc;
@@ -100,6 +109,7 @@ class TenantIsolationTests {
         TestTenant victim = organizationOwner();
         TestTenant stranger = organizationOwner();
         UUID linkId = createLink(victim);
+        invite(victim);
         List<String> before = storedDataOf(victim);
 
         // An organization endpoint ignores the header: the organization comes from the login.
@@ -131,7 +141,8 @@ class TenantIsolationTests {
                                          TestTenant caller) throws Exception {
         String[] methodAndPath = endpoint.split(" ");
         String url = methodAndPath[1].replace("/links/{id}", "/links/" + linkId)
-                .replace("{workspaceId}", victim.workspaceId().toString());
+                .replace("{workspaceId}", victim.workspaceId().toString())
+                .replace("{invitationId}", invitationOf(victim).toString());
         if (url.contains("{")) {
             fail("This test doesn't know which id to use in " + endpoint + ". Add it to send().");
         }
@@ -179,6 +190,16 @@ class TenantIsolationTests {
                 .content(BODIES.get(CreateLinkRequest.class)))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         return UUID.fromString(JsonPath.read(link, "$.id"));
+    }
+
+    private void invite(TestTenant tenant) throws Exception {
+        mvc.perform(post("/api/v1/workspaces/{id}/invitations", tenant.workspaceId()).with(tenant)
+                .contentType(MediaType.APPLICATION_JSON).content(BODIES.get(InviteRequest.class)))
+                .andExpect(status().isCreated());
+    }
+
+    private UUID invitationOf(TestTenant tenant) {
+        return jdbc.queryForObject("SELECT id FROM invitations WHERE workspace_id = ?", UUID.class, tenant.workspaceId());
     }
 
     /** Every row of the workspace and its organization, in whichever tables there are. */

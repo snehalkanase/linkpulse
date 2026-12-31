@@ -81,7 +81,7 @@ class WorkspaceTests {
         for (TestTenant caller : List.of(orgAdmin, owner)) {
             String slug = "clients-" + caller.userId();
             String created = create(caller, "Clients", slug).andExpect(status().isCreated())
-                    .andExpect(jsonPath("$.keys()", containsInAnyOrder("id", "name", "slug", "role")))
+                    .andExpect(jsonPath("$.keys()", containsInAnyOrder("id", "name", "slug", "role", "organizationName")))
                     .andExpect(jsonPath("$.name").value("Clients"))
                     .andExpect(jsonPath("$.slug").value(slug))
                     .andExpect(jsonPath("$.role").value("ADMIN"))

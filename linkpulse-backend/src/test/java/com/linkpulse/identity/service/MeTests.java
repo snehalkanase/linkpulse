@@ -68,7 +68,8 @@ class MeTests {
                 {
                   "user": {"id": "%s", "email": "%s", "name": "Ann"},
                   "organization": {"id": "%s", "name": "Acme", "role": "MEMBER"},
-                  "workspaces": [{"id": "%s", "name": "Default", "slug": "default", "role": "MEMBER"}]
+                  "workspaces": [{"id": "%s", "name": "Default", "slug": "default", "role": "MEMBER",
+                                  "organizationName": "Acme"}]
                 }""".formatted(userId, email, orgId, workspaceId), JsonCompareMode.STRICT));
     }
 
@@ -93,6 +94,20 @@ class MeTests {
                     .andExpect(jsonPath("$.workspaces[*].name", contains("Clients", "Default")))
                     .andExpect(jsonPath("$.workspaces[*].role", contains("ADMIN", "ADMIN")));
         }
+    }
+
+    /** Every organization has a workspace called Default, so the name alone doesn't tell them apart. */
+    @Test
+    void workspacesOfEveryOrganizationTheUserJoinedAreListed() throws Exception {
+        UUID otherOrg = organizationService.create("Zenith").getId();
+        jdbc.update("INSERT INTO org_members (organization_id, user_id, role) VALUES (?, ?, 'ADMIN')", otherOrg, userId);
+
+        me().andExpect(jsonPath("$.organization.name").value("Acme"))
+                .andExpect(jsonPath("$.workspaces[*].name", contains("Default", "Default")))
+                .andExpect(jsonPath("$.workspaces[*].organizationName", contains("Acme", "Zenith")))
+                .andExpect(jsonPath("$.workspaces[*].role", contains("MEMBER", "ADMIN")));
+        jdbc.update("UPDATE organizations SET deleted_at = now() WHERE id = ?", otherOrg);
+        me().andExpect(jsonPath("$.workspaces[*].organizationName", contains("Acme")));
     }
 
     @Test

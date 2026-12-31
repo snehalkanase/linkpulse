@@ -41,6 +41,8 @@ public class SecurityConfig {
                     requests.requestMatchers(HttpMethod.GET, SHORT_LINK).permitAll();
                     requests.requestMatchers(HttpMethod.HEAD, SHORT_LINK).permitAll();
                     requests.requestMatchers(AUTH_ENDPOINTS + "**").permitAll();
+                    // The invited person may not have an account yet. The token in the path is their proof.
+                    requests.requestMatchers(HttpMethod.POST, "/api/v1/invitations/*/accept").permitAll();
                     requests.requestMatchers("/actuator/health").permitAll();
                     if (apiDocsEnabled) {
                         requests.requestMatchers(API_DOCS).permitAll();

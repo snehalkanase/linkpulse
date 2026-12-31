@@ -56,6 +56,14 @@ public class MembershipService {
                 .toList();
     }
 
+    /** The same, in all of the user's organizations. */
+    @Transactional(readOnly = true)
+    public List<WorkspaceAccess> workspacesOf(UUID userId) {
+        return orgMemberRepository.findAllActive(userId).stream()
+                .flatMap(member -> workspacesOf(member.getOrganization().getId(), userId, member.getRole()).stream())
+                .toList();
+    }
+
     /**
      * Checks that the user may work in the workspace, and gives their role in it. A workspace that
      * doesn't exist, or was deleted, gets the same 403 as someone else's, so that nobody can find out
@@ -72,6 +80,14 @@ public class MembershipService {
                 .orElseThrow(() -> new ForbiddenException("You don't have access to this workspace."));
     }
 
+    /** Whether someone else than the caller can already use the caller's workspace. */
+    @Transactional(readOnly = true)
+    public boolean canUse(TenantContext tenant, UUID userId) {
+        return orgMemberRepository.findActive(tenant.organizationId(), userId)
+                .flatMap(member -> roleIn(tenant.workspaceId(), userId, member.getRole()))
+                .isPresent();
+    }
+
     private Optional<WorkspaceRole> roleIn(UUID workspaceId, UUID userId, OrgRole orgRole) {
         return orgRole.isAdminOfEveryWorkspace()
                 ? Optional.of(WorkspaceRole.ADMIN)
@@ -81,18 +97,38 @@ public class MembershipService {
     /** Adds the user to the organization and to its default workspace. */
     @Transactional
     public void join(Organization organization, UUID userId, OrgRole orgRole, WorkspaceRole workspaceRole) {
-        Workspace workspace = workspaceService.defaultWorkspaceOf(organization.getId());
+        addToOrganization(organization, userId, orgRole);
+        addToWorkspace(workspaceService.defaultWorkspaceOf(organization.getId()), userId, workspaceRole);
+    }
 
+    /**
+     * Adds the user to the workspace, and to its organization if they aren't in it yet. Roles they
+     * already have stay as they are.
+     */
+    @Transactional
+    public WorkspaceAccess joinWorkspace(Workspace workspace, UUID userId, WorkspaceRole role) {
+        Organization organization = workspace.getOrganization();
+        OrgRole orgRole = orgMemberRepository.findActive(organization.getId(), userId)
+                .map(OrgMember::getRole)
+                .orElseGet(() -> addToOrganization(organization, userId, OrgRole.MEMBER));
+        WorkspaceRole workspaceRole = roleIn(workspace.getId(), userId, orgRole)
+                .orElseGet(() -> addToWorkspace(workspace, userId, role));
+        return WorkspaceAccess.of(workspace, workspaceRole);
+    }
+
+    private OrgRole addToOrganization(Organization organization, UUID userId, OrgRole role) {
         OrgMember member = new OrgMember();
         member.setOrganization(organization);
         member.setUserId(userId);
-        member.setRole(orgRole);
-        orgMemberRepository.save(member);
+        member.setRole(role);
+        return orgMemberRepository.save(member).getRole();
+    }
 
+    private WorkspaceRole addToWorkspace(Workspace workspace, UUID userId, WorkspaceRole role) {
         Membership membership = new Membership();
         membership.setWorkspace(workspace);
         membership.setUserId(userId);
-        membership.setRole(workspaceRole);
-        membershipRepository.save(membership);
+        membership.setRole(role);
+        return membershipRepository.save(membership).getRole();
     }
 }

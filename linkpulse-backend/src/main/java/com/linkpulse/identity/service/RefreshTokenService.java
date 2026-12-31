@@ -5,20 +5,15 @@ import com.linkpulse.identity.entity.User;
 import com.linkpulse.identity.repository.RefreshTokenRepository;
 import com.linkpulse.identity.repository.UserRepository;
 import com.linkpulse.shared.exception.UnauthorizedException;
+import com.linkpulse.shared.security.SecretToken;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Base64;
-import java.util.HexFormat;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -30,16 +25,14 @@ public class RefreshTokenService {
 
     public static final Duration REFRESH_TOKEN_LIFETIME = Duration.ofDays(30);
 
-    private static final int TOKEN_BYTES = 32; // 256 bits
 
     private final RefreshTokenRepository refreshTokenRepository;
     private final UserRepository userRepository;
-    private final SecureRandom random = new SecureRandom();
 
     /** @return the token itself; this is the only moment it is known, because only its hash is stored */
     @Transactional
     public String issue(User user, UUID familyId, String userAgent) {
-        String token = newToken();
+        String token = SecretToken.generate();
         store(token, user, familyId, userAgent);
         return token;
     }
@@ -71,7 +64,7 @@ public class RefreshTokenService {
     /** @return the token that takes the place of a verified one; it lasts another 30 days */
     @Transactional(propagation = Propagation.MANDATORY)
     public String replace(RefreshToken old, String userAgent) {
-        String token = newToken();
+        String token = SecretToken.generate();
         RefreshToken replacement = store(token, old.getUser(), old.getFamilyId(), userAgent);
         old.setRevokedAt(Instant.now());
         old.setReplacedBy(replacement.getId());
@@ -90,7 +83,7 @@ public class RefreshTokenService {
      * its session is being ended could escape. The token is read after the lock, to see its latest state.
      */
     private Optional<RefreshToken> findAndLockUser(String token) {
-        String hash = hash(token);
+        String hash = SecretToken.hash(token);
         return refreshTokenRepository.findUserIdByTokenHash(hash)
                 .flatMap(userRepository::findAndLockById)
                 .flatMap(user -> refreshTokenRepository.findByTokenHash(hash));
@@ -101,29 +94,13 @@ public class RefreshTokenService {
         return new UnauthorizedException("Your session has ended. Please log in again.");
     }
 
-    private String newToken() {
-        byte[] bytes = new byte[TOKEN_BYTES];
-        random.nextBytes(bytes);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-    }
-
     private RefreshToken store(String token, User user, UUID familyId, String userAgent) {
         RefreshToken stored = new RefreshToken();
         stored.setUser(user);
         stored.setFamilyId(familyId);
-        stored.setTokenHash(hash(token));
+        stored.setTokenHash(SecretToken.hash(token));
         stored.setExpiresAt(Instant.now().plus(REFRESH_TOKEN_LIFETIME));
         stored.setUserAgent(userAgent);
         return refreshTokenRepository.save(stored);
-    }
-
-    /** A fast hash is enough here: unlike a password, a random 256-bit value can't be guessed. */
-    private static String hash(String token) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(digest);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("Every Java platform has SHA-256", e);
-        }
     }
 }

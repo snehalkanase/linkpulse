@@ -50,6 +50,7 @@ A user is a global identity: one account, one email address. They can belong to 
 | Edit, pause and delete other people's links | No | No | Yes | Yes |
 | See the workspace and the organization | Yes | Yes | Yes | Yes |
 | Change the workspace's name and slug | No | No | Yes | Yes |
+| Invite people to the workspace, see and revoke invitations | No | No | Yes | Yes |
 | Create and delete workspaces, manage the organization's settings | No | No | No | Yes |
 | Delete the organization | No | No | No | `OWNER` only |
 
@@ -80,6 +81,8 @@ Joining an organization by typing its code is replaced:
 
 - **Sign-up** creates a new organization, a default workspace, and an `OWNER` membership for the new user.
 - **Everyone else joins by invitation:** a single-use, hashed, expiring token, sent to one email address for one workspace and role.
+  - Someone without an account creates one with the link. Someone who has an account must be logged in to it, so the link alone never gives access to an existing account.
+  - They become a `MEMBER` of the organization, unless they already have a role in it.
 - Clients can no longer choose their own role.
 
 ### Migrating existing data

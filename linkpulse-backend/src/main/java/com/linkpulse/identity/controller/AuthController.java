@@ -67,9 +67,12 @@ public class AuthController {
 
     private static ResponseEntity<AuthResponse> respond(HttpStatus status, Session session) {
         return ResponseEntity.status(status)
-                .header(HttpHeaders.SET_COOKIE,
-                        refreshCookie(session.refreshToken(), RefreshTokenService.REFRESH_TOKEN_LIFETIME))
+                .header(HttpHeaders.SET_COOKIE, refreshCookie(session))
                 .body(session.response());
+    }
+
+    static String refreshCookie(Session session) {
+        return refreshCookie(session.refreshToken(), RefreshTokenService.REFRESH_TOKEN_LIFETIME);
     }
 
     /**

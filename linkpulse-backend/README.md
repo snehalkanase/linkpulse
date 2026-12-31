@@ -8,7 +8,7 @@ Requirements: JDK 21 and Docker.
 
 ```bash
 cp .env.example .env        # adjust DB_PORT if 5432 is taken
-docker compose up -d        # Postgres 18 + Redis 7
+docker compose up -d        # Postgres 18, Redis 7 and Mailpit
 ./mvnw spring-boot:run      # starts with the dev profile on http://localhost:8080
 ```
 
@@ -26,6 +26,8 @@ API docs: http://localhost:8080/swagger-ui.html (dev profile only)
 Apart from short links, login and sign-up, the API needs an access token. `POST /api/v1/auth/login`
 returns one as `token`; send it as `Authorization: Bearer <token>`.
 
+Emails are not delivered in development. Mailpit catches them; read them at http://localhost:8025.
+
 ## Configuration
 
 All settings come from environment variables (see `.env.example`). The dev profile also reads
@@ -38,6 +40,8 @@ refuses to start if any is missing.
 | `APP_BASE_URL` | Public URL of the web app (default `http://localhost:3000`). No other website may call the API from a browser |
 | `SHORT_BASE_URL` | Base URL in front of short codes, e.g. `https://lnkp.ls` |
 | `JWT_PRIVATE_KEY` | RSA private key (PEM, 2048+ bits) that signs access tokens; how to create one is in `.env.example`. Line breaks may be written as `\n`. Optional in dev, where a new key is made at every start |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` | SMTP server that sends the emails, always over STARTTLS (port 587 by default). Dev uses Mailpit and reads only `MAIL_PORT` |
+| `MAIL_FROM` | Sender of the emails, e.g. `Linkpulse <no-reply@example.com>` |
 | `PORT` | HTTP port (default 8080) |
 | `SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES` | Optional regex of load-balancer addresses trusted to set `X-Forwarded-For`. Default: private and loopback ranges. Clients' own `X-Forwarded-For` values are never trusted. |
 
@@ -51,7 +55,7 @@ Every error response is an RFC 9457 problem document (`application/problem+json`
 
 Services throw the exceptions in `com.linkpulse.shared.exception` (`NotFoundException`, `ConflictException`,
 `GoneException`, ...) and `GlobalExceptionHandler` maps them to 400/401/403/404/409/410/429,
-database constraint errors to 400/409, and an unreachable database to 503.
+database constraint errors to 400/409, and an unreachable database or mail server to 503.
 
 ## Tests
 

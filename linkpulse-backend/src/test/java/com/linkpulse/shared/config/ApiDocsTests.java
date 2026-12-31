@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.autoconfigure.flyway.FlywayAutoConfiguration;
 import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
+import org.springframework.boot.autoconfigure.mail.MailSenderAutoConfiguration;
 import org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -45,7 +46,8 @@ class ApiDocsTests {
 
     /** Deliberately without @Configuration: the main app would find it and lose its database too. */
     @EnableAutoConfiguration(exclude = {
-            DataSourceAutoConfiguration.class, HibernateJpaAutoConfiguration.class, FlywayAutoConfiguration.class})
+            DataSourceAutoConfiguration.class, HibernateJpaAutoConfiguration.class, FlywayAutoConfiguration.class,
+            MailSenderAutoConfiguration.class})
     @Import({SecurityConfig.class, GlobalExceptionHandler.class, LinkController.class, OrganizationController.class,
             WorkspaceController.class,
             TenantContextResolver.class, TenantContextDocs.class})

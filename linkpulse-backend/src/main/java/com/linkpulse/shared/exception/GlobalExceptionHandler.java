@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.mail.MailException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.transaction.CannotCreateTransactionException;
@@ -76,6 +77,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         log.error("Database unavailable", ex);
         return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
                 "The service is temporarily unavailable. Please try again shortly.");
+    }
+
+    @ExceptionHandler(MailException.class)
+    public ProblemDetail handleMailFailure(MailException ex) {
+        log.error("Could not send an email", ex);
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
+                "The email could not be sent. Please try again shortly.");
     }
 
     /** Only Spring Security knows whether the caller is logged in, so whether this is a 401 or a 403. */

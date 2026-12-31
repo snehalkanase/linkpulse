@@ -11,6 +11,7 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mail.MailSendException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -46,6 +47,11 @@ class ApiErrorHandlingTests {
         @GetMapping("/api/test/not-null-violation")
         void insertWithoutValues() {
             jdbc.update("INSERT INTO organizations DEFAULT VALUES");
+        }
+
+        @GetMapping("/api/test/mail-failure")
+        void sendAnEmail() {
+            throw new MailSendException("Couldn't connect to host, port: smtp.internal, 587");
         }
     }
 
@@ -93,6 +99,13 @@ class ApiErrorHandlingTests {
     void databaseNotNullViolationReturns400() throws Exception {
         expectProblem(mvc.perform(get("/api/test/not-null-violation").with(tenant)), 400)
                 .andExpect(jsonPath("$.detail").value("The request contains missing or invalid values."));
+    }
+
+    /** The caller can try again, and the mail server's address is none of their business. */
+    @Test
+    void mailServerFailureReturns503() throws Exception {
+        expectProblem(mvc.perform(get("/api/test/mail-failure").with(tenant)), 503)
+                .andExpect(jsonPath("$.detail").value("The email could not be sent. Please try again shortly."));
     }
 
     @Test

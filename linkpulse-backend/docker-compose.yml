@@ -34,6 +34,15 @@ services:
       timeout: 3s
       retries: 10
 
+  # Catches the emails the app sends in development; read them at http://localhost:8025.
+  mailpit:
+    image: axllent/mailpit:v1.35
+    restart: unless-stopped
+    # Emails contain sign-in and invitation links, so only this computer can reach them.
+    ports:
+      - "127.0.0.1:${MAIL_PORT:-1025}:1025"
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
+
 volumes:
   postgres-data:
   redis-data:

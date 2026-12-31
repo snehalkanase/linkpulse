@@ -20,4 +20,11 @@ public interface MembershipRepository extends BaseRepository<Membership, UUID> {
             where w.organization.id = :organizationId and m.userId = :userId and w.deletedAt is null
             order by w.name""")
     List<Membership> findInOrganization(UUID organizationId, UUID userId);
+
+    /** Everyone who can use the workspace: its members, and the organization's owners and admins. */
+    @Query("""
+            select new com.linkpulse.tenancy.repository.WorkspaceMember(o.userId, o.role, m.role)
+              from OrgMember o left join Membership m on m.userId = o.userId and m.workspace.id = :workspaceId
+             where o.organization.id = :organizationId and (m.id is not null or o.role in (OWNER, ADMIN))""")
+    List<WorkspaceMember> findWorkspaceMembers(UUID organizationId, UUID workspaceId);
 }

@@ -6,6 +6,8 @@ import com.linkpulse.tenancy.service.UserDirectory;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -18,5 +20,12 @@ class RepositoryUserDirectory implements UserDirectory {
     @Override
     public Optional<UUID> findIdByEmail(String email) {
         return userRepository.findByEmail(email).map(BaseEntity::getId);
+    }
+
+    @Override
+    public List<Account> findAccounts(Collection<UUID> ids) {
+        return userRepository.findAllById(ids).stream()
+                .map(user -> new Account(user.getId(), user.getName(), user.getEmail()))
+                .toList();
     }
 }

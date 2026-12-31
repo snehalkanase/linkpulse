@@ -3,10 +3,12 @@ package com.linkpulse;
 import com.jayway.jsonpath.JsonPath;
 import com.linkpulse.link.dto.CreateLinkRequest;
 import com.linkpulse.link.dto.UpdateLinkRequest;
+import com.linkpulse.tenancy.dto.ChangeRoleRequest;
 import com.linkpulse.tenancy.dto.CreateWorkspaceRequest;
 import com.linkpulse.tenancy.dto.InviteRequest;
 import com.linkpulse.tenancy.dto.RenameOrganizationRequest;
 import com.linkpulse.tenancy.dto.UpdateWorkspaceRequest;
+import com.linkpulse.tenancy.entity.WorkspaceRole;
 import com.linkpulse.tenancy.service.OrgContext;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
@@ -71,7 +73,8 @@ class TenantIsolationTests {
             RenameOrganizationRequest.class, "{\"name\":\"Changed\"}",
             CreateWorkspaceRequest.class, "{\"name\":\"New\",\"slug\":\"new\"}",
             UpdateWorkspaceRequest.class, "{\"name\":\"Changed\"}",
-            InviteRequest.class, "{\"email\":\"invited@example.com\",\"role\":\"VIEWER\"}");
+            InviteRequest.class, "{\"email\":\"invited@example.com\",\"role\":\"VIEWER\"}",
+            ChangeRoleRequest.class, "{\"role\":\"VIEWER\"}");
 
     /** Inviting someone sends an email. */
     @MockitoBean
@@ -110,6 +113,7 @@ class TenantIsolationTests {
         TestTenant stranger = organizationOwner();
         UUID linkId = createLink(victim);
         invite(victim);
+        victim.colleague(app, WorkspaceRole.MEMBER);
         List<String> before = storedDataOf(victim);
 
         // An organization endpoint ignores the header: the organization comes from the login.
@@ -142,7 +146,8 @@ class TenantIsolationTests {
         String[] methodAndPath = endpoint.split(" ");
         String url = methodAndPath[1].replace("/links/{id}", "/links/" + linkId)
                 .replace("{workspaceId}", victim.workspaceId().toString())
-                .replace("{invitationId}", invitationOf(victim).toString());
+                .replace("{invitationId}", invitationOf(victim).toString())
+                .replace("{userId}", colleagueOf(victim).toString());
         if (url.contains("{")) {
             fail("This test doesn't know which id to use in " + endpoint + ". Add it to send().");
         }
@@ -200,6 +205,11 @@ class TenantIsolationTests {
 
     private UUID invitationOf(TestTenant tenant) {
         return jdbc.queryForObject("SELECT id FROM invitations WHERE workspace_id = ?", UUID.class, tenant.workspaceId());
+    }
+
+    private UUID colleagueOf(TestTenant tenant) {
+        return jdbc.queryForObject("SELECT user_id FROM org_members WHERE organization_id = ? AND user_id <> ?",
+                UUID.class, tenant.organizationId(), tenant.userId());
     }
 
     /** Every row of the workspace and its organization, in whichever tables there are. */

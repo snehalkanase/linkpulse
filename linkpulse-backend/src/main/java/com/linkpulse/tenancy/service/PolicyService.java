@@ -21,7 +21,7 @@ public class PolicyService {
         VIEW_WORKSPACE,
         /** Change its name and slug. */
         MANAGE_WORKSPACE,
-        /** Invite people, and see and revoke invitations. */
+        /** See who is in the workspace, change their roles, remove them, and invite people. */
         MANAGE_MEMBERS,
         /** Only for owners and admins of the organization. */
         DELETE_WORKSPACE,

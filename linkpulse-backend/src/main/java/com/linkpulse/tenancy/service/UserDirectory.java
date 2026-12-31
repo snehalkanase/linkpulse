@@ -1,5 +1,7 @@
 package com.linkpulse.tenancy.service;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -11,4 +13,9 @@ public interface UserDirectory {
 
     /** @param email in lower case */
     Optional<UUID> findIdByEmail(String email);
+
+    List<Account> findAccounts(Collection<UUID> ids);
+
+    record Account(UUID id, String name, String email) {
+    }
 }

@@ -17,7 +17,6 @@ public record MeResponse(UserInfo user, OrganizationInfo organization, List<Work
     public record UserInfo(UUID id, String email, String name) {
     }
 
-    /** Without the organization code, because anyone who has it can join. */
     public record OrganizationInfo(UUID id, String name, OrgRole role) {
     }
 }

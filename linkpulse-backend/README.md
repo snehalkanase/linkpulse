@@ -14,7 +14,7 @@ docker compose up -d        # Postgres 18, Redis 7 and Mailpit
 
 On Windows PowerShell use `copy .env.example .env` and `.\mvnw.cmd spring-boot:run`.
 
-The dev profile loads demo data (org code `DEMO`, logins `admin@demo.linkpulse.local` /
+The dev profile loads demo data (organization `Demo Organization`, logins `admin@demo.linkpulse.local` /
 `user@demo.linkpulse.local`, password `demo1234`, short links `demo-spring`, `demo-pg`,
 `demo-paused`, `demo-expired`). It comes from `src/main/resources/db/dev-data/` and is never
 loaded outside the dev profile.

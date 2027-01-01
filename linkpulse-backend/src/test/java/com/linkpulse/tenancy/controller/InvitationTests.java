@@ -42,6 +42,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -361,7 +362,8 @@ class InvitationTests {
     @Test
     void nobodyElseCanAcceptAnInvitation() throws Exception {
         TestTenant someoneElse = TestTenant.create(app);
-        for (String invited : List.of(email, emailOf(TestTenant.create(app)))) {
+        TestTenant guest = TestTenant.create(app);
+        for (String invited : List.of(email, emailOf(guest))) {
             invite(admin, invited, "ADMIN");
 
             for (String body : new String[]{null, NEW_ACCOUNT}) {
@@ -373,6 +375,7 @@ class InvitationTests {
         assertThat(orgRoles(admin.organizationId(), someoneElse)).isEmpty();
         assertThat(usersWith(email)).isZero();
         list(admin).andExpect(jsonPath("$.length()").value(2));
+        accept(tokenFromLastEmail(), guest, null).andExpect(status().isOk());
     }
 
     @RepeatedTest(3)
@@ -392,6 +395,95 @@ class InvitationTests {
         accept(tokenFromLastEmail(), null, NEW_ACCOUNT).andExpect(status().isGone())
                 .andExpect(jsonPath("$.detail", containsString("expired")));
         assertThat(usersWith(email)).isZero();
+
+        TestTenant guest = TestTenant.create(app);
+        invite(admin, emailOf(guest), "MEMBER");
+        expire(emailOf(guest));
+        accept(tokenFromLastEmail(), guest, null).andExpect(status().isGone());
+        assertThat(orgRoles(admin.organizationId(), guest)).isEmpty();
+    }
+
+    @Test
+    void anInvitationWorksUntilItExpires() throws Exception {
+        invite(admin, email, "MEMBER");
+        jdbc.update("UPDATE invitations SET expires_at = now() + interval '1 minute' WHERE email = ?", email);
+
+        accept(tokenFromLastEmail(), null, NEW_ACCOUNT).andExpect(status().isOk());
+    }
+
+    @Test
+    void anExpiredInvitationCanBeSentAgain() throws Exception {
+        invite(admin, email, "MEMBER");
+        String oldToken = tokenFromLastEmail();
+        expire(email);
+
+        invite(admin, email, "MEMBER").andExpect(status().isCreated());
+
+        list(admin).andExpect(jsonPath("$[*].email", contains(email)));
+        accept(oldToken, null, NEW_ACCOUNT).andExpect(status().isNotFound());
+        accept(tokenFromLastEmail(), null, NEW_ACCOUNT).andExpect(status().isOk());
+    }
+
+    /** Someone who was removed can't let themselves in again with the email they still have. */
+    @Test
+    void whoeverWasRemovedNeedsANewInvitation() throws Exception {
+        TestTenant guest = TestTenant.create(app);
+        invite(admin, emailOf(guest), "ADMIN");
+        String oldToken = tokenFromLastEmail();
+        accept(oldToken, guest, null).andExpect(status().isOk());
+
+        remove(guest).andExpect(status().isNoContent());
+        accept(oldToken, guest, null).andExpect(status().isGone());
+        links(guest).andExpect(status().isForbidden());
+
+        invite(admin, emailOf(guest), "VIEWER").andExpect(status().isCreated());
+        accept(tokenFromLastEmail(), guest, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.workspace.role").value("VIEWER"));
+        links(guest).andExpect(status().isOk());
+        list(guest.in(workspace)).andExpect(status().isForbidden()); // no longer an admin
+        assertThat(orgRoles(admin.organizationId(), guest)).containsExactly("MEMBER");
+    }
+
+    /** The workspace must not end up without an admin if the invitation is never accepted. */
+    @Test
+    void theLastAdminCanLeaveOnceAnInvitedAdminHasJoined() throws Exception {
+        invite(admin, email, "ADMIN");
+        remove(admin).andExpect(status().isConflict());
+
+        accept(tokenFromLastEmail(), null, NEW_ACCOUNT).andExpect(status().isOk());
+        remove(admin).andExpect(status().isNoContent());
+    }
+
+    /** Whoever comes first wins, and the other is told so. */
+    @RepeatedTest(5)
+    void anInvitationIsEitherRevokedOrAccepted() throws Exception {
+        UUID invitation = idOf(invite(admin, email, "MEMBER"));
+        String token = tokenFromLastEmail();
+
+        List<Integer> statuses = atOnce(() -> revoke(admin, invitation), () -> accept(token, null, NEW_ACCOUNT));
+
+        assertThat(statuses).as("revoke, accept").isIn(List.of(204, 404), List.of(404, 200));
+        assertThat(usersWith(email)).isEqualTo(statuses.get(1) == 200 ? 1 : 0);
+    }
+
+    /** Neither request sees the account that the other one is creating. */
+    @RepeatedTest(3)
+    void acceptingTwoInvitationsAtOnceCreatesOneAccount() throws Exception {
+        invite(admin, email, "MEMBER");
+        String here = tokenFromLastEmail();
+        invite(TestTenant.create(app).colleague(app, WorkspaceRole.ADMIN), email, "MEMBER");
+        String elsewhere = tokenFromLastEmail();
+
+        List<Integer> statuses = atOnce(() -> accept(here, null, NEW_ACCOUNT), () -> accept(elsewhere, null, NEW_ACCOUNT));
+
+        assertThat(statuses).containsOnlyOnce(200).containsAnyOf(401, 409);
+        assertThat(usersWith(email)).isEqualTo(1);
+        // The other invitation is still open for the new account.
+        String session = mvc.perform(json(post("/api/v1/auth/login"),
+                        "{\"email\":\"%s\",\"password\":\"new-password\"}".formatted(email)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        mvc.perform(post("/api/v1/invitations/{token}/accept", statuses.get(0) == 200 ? elsewhere : here)
+                .header("Authorization", "Bearer " + JsonPath.read(session, "$.token"))).andExpect(status().isOk());
     }
 
     @ParameterizedTest
@@ -455,6 +547,14 @@ class InvitationTests {
         return mvc.perform(delete(invitations(caller.workspaceId()) + "/" + invitation).with(caller));
     }
 
+    private ResultActions remove(TestTenant member) throws Exception {
+        return mvc.perform(delete("/api/v1/workspaces/{id}/members/{userId}", workspace, member.userId()).with(admin));
+    }
+
+    private ResultActions links(TestTenant caller) throws Exception {
+        return mvc.perform(get("/api/v1/links").with(caller.in(workspace)));
+    }
+
     /** @param caller null for someone who is not logged in */
     private ResultActions accept(String token, TestTenant caller, String body) throws Exception {
         MockHttpServletRequestBuilder request = post("/api/v1/invitations/{token}/accept", token);
@@ -485,13 +585,16 @@ class InvitationTests {
 
     /** The statuses of the same request, sent twice at the same moment. */
     private static List<Integer> atOnce(Callable<ResultActions> request) throws Exception {
+        return atOnce(request, request);
+    }
+
+    private static List<Integer> atOnce(Callable<ResultActions> first, Callable<ResultActions> second) throws Exception {
         CyclicBarrier start = new CyclicBarrier(2);
-        Callable<Integer> send = () -> {
-            start.await();
-            return request.call().andReturn().getResponse().getStatus();
-        };
         try (ExecutorService threads = Executors.newFixedThreadPool(2)) {
-            List<Future<Integer>> results = List.of(threads.submit(send), threads.submit(send));
+            List<Future<Integer>> results = Stream.of(first, second).map(request -> threads.submit(() -> {
+                start.await();
+                return request.call().andReturn().getResponse().getStatus();
+            })).toList();
             return List.of(results.get(0).get(), results.get(1).get());
         }
     }

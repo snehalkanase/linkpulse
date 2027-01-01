@@ -55,6 +55,7 @@ A user is a global identity: one account, one email address. They can belong to 
 | Delete the organization | No | No | No | `OWNER` only |
 
 - The action is refused with **403**. The role is read from the database for every request, so a change applies at once.
+- Nobody can create links before their own email address is confirmed, whatever their role (see [ADR-002](002-authentication.md)).
 - A link without a known creator can only be changed by the last two columns.
 - `PolicyService` holds these rules. Each endpoint names the action it needs with `@PreAuthorize`, and a test fails if a workspace endpoint has none.
 - The role of an organization's owners and admins can't be changed in a single workspace, and they can't be removed from one.

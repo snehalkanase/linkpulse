@@ -10,7 +10,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mail.MailSender;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.util.UUID;
 
@@ -23,6 +25,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class PasswordHashingTests {
 
     private static final String PASSWORD = "correct horse";
+
+    /** Signing up sends an email. */
+    @MockitoBean
+    private MailSender mailSender;
 
     @Autowired
     private AuthService authService;

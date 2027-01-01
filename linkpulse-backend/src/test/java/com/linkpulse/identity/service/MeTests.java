@@ -11,6 +11,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mail.MailSender;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -29,6 +31,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 class MeTests {
+
+    /** Signing up sends an email. */
+    @MockitoBean
+    private MailSender mailSender;
 
     @Autowired
     private MockMvc mvc;
@@ -66,7 +72,7 @@ class MeTests {
 
         me().andExpect(status().isOk()).andExpect(content().json("""
                 {
-                  "user": {"id": "%s", "email": "%s", "name": "Ann"},
+                  "user": {"id": "%s", "email": "%s", "name": "Ann", "emailVerified": false},
                   "organization": {"id": "%s", "name": "Acme", "role": "MEMBER"},
                   "workspaces": [{"id": "%s", "name": "Default", "slug": "default", "role": "MEMBER",
                                   "organizationName": "Acme"}]

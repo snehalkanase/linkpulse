@@ -63,7 +63,9 @@ class TenantIsolationTests {
             "POST /api/v1/auth/login", "public",
             "POST /api/v1/auth/refresh", "public",
             "POST /api/v1/auth/logout", "public",
+            "POST /api/v1/auth/verify-email", "the token decides, see EmailVerificationTests",
             "GET /api/v1/me", "only about the caller, see MeTests",
+            "POST /api/v1/me/verification-email", "only about the caller, see EmailVerificationTests",
             "POST /api/v1/invitations/{token}/accept", "the token decides, see InvitationTests");
 
     /** A valid body for each request type. */

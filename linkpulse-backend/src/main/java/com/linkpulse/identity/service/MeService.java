@@ -31,7 +31,7 @@ public class MeService {
         OrgRole role = membershipService.requireOrgRole(organization.getId(), userId);
 
         return new MeResponse(
-                new UserInfo(userId, user.getEmail(), user.getName()),
+                new UserInfo(userId, user.getEmail(), user.getName(), user.isVerified()),
                 new OrganizationInfo(organization.getId(), organization.getName(), role),
                 membershipService.workspacesOf(userId));
     }

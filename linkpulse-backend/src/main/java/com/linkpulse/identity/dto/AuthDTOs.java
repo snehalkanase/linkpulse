@@ -8,10 +8,11 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.ToString;
 
 import java.util.UUID;
 
-
+/** Passwords and tokens are left out of toString(), because request and response bodies can end up in a log. */
 public class AuthDTOs {
 
     @Data
@@ -26,6 +27,7 @@ public class AuthDTOs {
 
         @NotBlank
         @Size(min = 8, max = 128)
+        @ToString.Exclude
         private String password;
 
         @NotBlank
@@ -50,6 +52,7 @@ public class AuthDTOs {
         // No minimum: the length rule applies to new passwords, not to existing accounts.
         @NotBlank
         @Size(max = 128)
+        @ToString.Exclude
         private String password;
     }
 
@@ -58,6 +61,7 @@ public class AuthDTOs {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class AuthResponse {
+        @ToString.Exclude
         private String token;
         private UUID userId;
         private String email;

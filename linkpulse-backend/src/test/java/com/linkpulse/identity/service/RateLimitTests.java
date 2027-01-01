@@ -1,13 +1,16 @@
 package com.linkpulse.identity.service;
 
 import com.linkpulse.TestcontainersConfiguration;
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.mail.MailSender;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.UUID;
@@ -16,13 +19,17 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
-/** Login and sign-up allow 5 attempts a minute per IP address and per email (ADR-002). */
+/** Login, sign-up and verification emails allow 5 attempts a minute per IP address and per account (ADR-002). */
 @SpringBootTest(properties = "app.auth-attempts-per-minute=5")
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 class RateLimitTests {
 
     private static final AtomicInteger LAST_IP = new AtomicInteger();
+
+    /** Signing up sends an email. */
+    @MockitoBean
+    private MailSender mailSender;
 
     @Autowired
     private MockMvc mvc;
@@ -68,6 +75,20 @@ class RateLimitTests {
         assertThat(login(ip, newEmail(), "guess").getStatus()).as("login is counted separately").isEqualTo(401);
     }
 
+    /** Or anyone could fill a mailbox: the address may not be theirs. */
+    @Test
+    void theSixthVerificationEmailIsRefused() throws Exception {
+        String session = register(newIp(), newEmail()).getContentAsString();
+        for (int i = 0; i < 5; i++) {
+            assertThat(sendVerificationEmail(newIp(), session).getStatus()).isEqualTo(204);
+        }
+
+        expectTooMany(sendVerificationEmail(newIp(), session));
+
+        String someoneElse = register(newIp(), newEmail()).getContentAsString();
+        assertThat(sendVerificationEmail(newIp(), someoneElse).getStatus()).as("another account").isEqualTo(204);
+    }
+
     /** The web app calls these by itself, and they can't be used to guess passwords. */
     @Test
     void refreshAndLogoutAreNotLimited() throws Exception {
@@ -107,6 +128,13 @@ class RateLimitTests {
         return send(ip, "register", """
                 {"email":"%s","password":"password1","name":"R","organizationName":"Limits"}"""
                 .formatted(email));
+    }
+
+    private MockHttpServletResponse sendVerificationEmail(String ip, String session) throws Exception {
+        return mvc.perform(post("/api/v1/me/verification-email").with(request -> {
+            request.setRemoteAddr(ip);
+            return request;
+        }).header("Authorization", "Bearer " + JsonPath.read(session, "$.token"))).andReturn().getResponse();
     }
 
     private MockHttpServletResponse send(String ip, String action, String body) throws Exception {

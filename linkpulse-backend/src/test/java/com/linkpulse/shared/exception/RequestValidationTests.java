@@ -1,6 +1,7 @@
 package com.linkpulse.shared.exception;
 
 import com.linkpulse.identity.controller.AuthController;
+import com.linkpulse.identity.service.EmailVerificationService;
 import com.linkpulse.link.controller.LinkController;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.linkpulse.identity.dto.AuthDTOs.AuthResponse;
@@ -66,6 +67,9 @@ class RequestValidationTests {
 
     @MockitoBean
     private RefreshTokenService refreshTokenService;
+
+    @MockitoBean
+    private EmailVerificationService emailVerificationService;
 
     @MockitoBean
     private JwtDecoder jwtDecoder;

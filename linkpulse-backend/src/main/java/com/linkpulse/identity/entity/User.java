@@ -32,6 +32,7 @@ public class User extends BaseEntity {
     @Column(nullable = false)
     private Role role;
 
-    @Column(name = "is_verified")
+    /** Whether they confirmed their email address. Until then they can't create links. */
+    @Column(name = "is_verified", nullable = false)
     private boolean isVerified;
 }

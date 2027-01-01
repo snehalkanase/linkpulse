@@ -12,6 +12,7 @@ import com.linkpulse.shared.exception.BadRequestException;
 import com.linkpulse.shared.exception.ConflictException;
 import com.linkpulse.shared.exception.ForbiddenException;
 import com.linkpulse.shared.exception.UnauthorizedException;
+import com.linkpulse.shared.mail.Mailer;
 import com.linkpulse.tenancy.entity.Invitation;
 import com.linkpulse.tenancy.entity.OrgRole;
 import com.linkpulse.tenancy.entity.Organization;
@@ -20,13 +21,17 @@ import com.linkpulse.tenancy.service.InvitationService;
 import com.linkpulse.tenancy.service.MembershipService;
 import com.linkpulse.tenancy.service.OrganizationService;
 import com.linkpulse.tenancy.service.WorkspaceAccess;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.mail.MailException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.Optional;
 import java.util.UUID;
 
+@Slf4j
 @Service
 public class AuthService {
 
@@ -37,6 +42,8 @@ public class AuthService {
     private final TokenService tokenService;
     private final RefreshTokenService refreshTokenService;
     private final InvitationService invitationService;
+    private final EmailVerificationService emailVerificationService;
+    private final TransactionTemplate transaction;
 
     /** Checked when the email is unknown, so that the answer takes as long as for a wrong password. */
     private final String nobodysPasswordHash;
@@ -44,7 +51,8 @@ public class AuthService {
     public AuthService(UserRepository userRepository, OrganizationService organizationService,
                        MembershipService membershipService, PasswordEncoder passwordEncoder,
                        TokenService tokenService, RefreshTokenService refreshTokenService,
-                       InvitationService invitationService) {
+                       InvitationService invitationService, EmailVerificationService emailVerificationService,
+                       TransactionTemplate transaction) {
         this.userRepository = userRepository;
         this.organizationService = organizationService;
         this.membershipService = membershipService;
@@ -52,12 +60,29 @@ public class AuthService {
         this.tokenService = tokenService;
         this.refreshTokenService = refreshTokenService;
         this.invitationService = invitationService;
+        this.emailVerificationService = emailVerificationService;
+        this.transaction = transaction;
         this.nobodysPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
-    /** Creates the user together with their own organization. Others join it by invitation (ADR-001). */
-    @Transactional
+    /**
+     * Creates the user together with their own organization. Others join it by invitation (ADR-001).
+     * The account stays if the verification email can't be sent: the user can ask for another one.
+     *
+     * <p>Not @Transactional: the email is sent after the account was saved, see {@link Mailer}.
+     */
     public Session register(RegisterRequest request, String userAgent) {
+        Session session = transaction.execute(status -> createAccount(request, userAgent));
+        UUID userId = session.response().getUserId();
+        try {
+            emailVerificationService.sendLink(userId);
+        } catch (MailException e) {
+            log.error("Could not send the verification email to user {}", userId, e);
+        }
+        return session;
+    }
+
+    private Session createAccount(RegisterRequest request, String userAgent) {
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new ConflictException("User with email '" + request.getEmail() + "' already exists.");
         }
@@ -65,14 +90,16 @@ public class AuthService {
 
         // ADMIN of their own new organization, never of an existing one
         User savedUser = createUser(request.getEmail().toLowerCase(), request.getName(), request.getPassword(),
-                Role.ADMIN, organization);
+                Role.ADMIN, organization, false);
         membershipService.join(organization, savedUser.getId(), OrgRole.OWNER, WorkspaceRole.ADMIN);
 
         return startSession(savedUser, organization, OrgRole.OWNER, userAgent);
     }
 
     /**
-     * Someone who has an account must be logged in to it: the link alone must not give anyone access
+     * The link was only sent to the invited address, so using it also confirms that address.
+     *
+     * <p>Someone who has an account must be logged in to it: the link alone must not give anyone access
      * to an existing account. Someone who doesn't gets one, with the email address that was invited.
      *
      * @param callerId   null for someone who isn't logged in
@@ -82,33 +109,35 @@ public class AuthService {
     public AcceptedInvitation acceptInvitation(String token, UUID callerId, AcceptInvitationRequest newAccount,
                                                String userAgent) {
         Invitation invitation = invitationService.requireOpen(token);
-        Optional<UUID> accountId = userRepository.findByEmail(invitation.getEmail()).map(User::getId);
+        Optional<User> account = userRepository.findByEmail(invitation.getEmail());
 
         if (callerId != null) {
-            if (!accountId.equals(Optional.of(callerId))) {
-                throw new ForbiddenException("This invitation is for another email address.");
-            }
+            User user = account.filter(found -> found.getId().equals(callerId)).orElseThrow(() ->
+                    new ForbiddenException("This invitation is for another email address."));
+            user.setVerified(true);
             return new AcceptedInvitation(invitationService.accept(invitation, callerId), null);
         }
-        if (accountId.isPresent()) {
+        if (account.isPresent()) {
             throw new UnauthorizedException("You already have an account. Log in to accept this invitation.");
         }
         if (newAccount == null) {
             throw new BadRequestException("Choose a name and a password for your new account.");
         }
         Organization organization = invitation.getWorkspace().getOrganization();
-        User user = createUser(invitation.getEmail(), newAccount.name(), newAccount.password(), Role.USER, organization);
+        User user = createUser(invitation.getEmail(), newAccount.name(), newAccount.password(), Role.USER,
+                organization, true);
         WorkspaceAccess workspace = invitationService.accept(invitation, user.getId());
         return new AcceptedInvitation(workspace, startSession(user, organization, OrgRole.MEMBER, userAgent));
     }
 
-    private User createUser(String email, String name, String password, Role role, Organization organization) {
+    private User createUser(String email, String name, String password, Role role, Organization organization,
+                            boolean verified) {
         User user = new User();
         user.setEmail(email);
         user.setPasswordHash(passwordEncoder.encode(password));
         user.setName(name);
         user.setRole(role);
-        user.setVerified(true);
+        user.setVerified(verified);
         user.setOrganization(organization);
         return userRepository.save(user);
     }

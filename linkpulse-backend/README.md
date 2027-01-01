@@ -23,10 +23,13 @@ Using a Postgres you already have instead of Docker: set `DB_URL`, `DB_USERNAME`
 
 API docs: http://localhost:8080/swagger-ui.html (dev profile only)
 
-Apart from short links, login, sign-up and accepting an invitation, the API needs an access token. `POST /api/v1/auth/login`
+Apart from short links, login, sign-up, confirming an email address and accepting an invitation, the API needs an access token. `POST /api/v1/auth/login`
 returns one as `token`; send it as `Authorization: Bearer <token>`.
 
 Emails are not delivered in development. Mailpit catches them; read them at http://localhost:8025.
+
+A new account can't create links until its email address is confirmed: send the token from the email to
+`POST /api/v1/auth/verify-email` as `{"token":"..."}`. The demo accounts are already confirmed.
 
 ## Configuration
 

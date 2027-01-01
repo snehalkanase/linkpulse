@@ -1,5 +1,6 @@
 package com.linkpulse.link.service;
 
+import com.linkpulse.identity.entity.User;
 import com.linkpulse.identity.repository.UserRepository;
 import com.linkpulse.link.dto.CreateLinkRequest;
 import com.linkpulse.link.dto.LinkResponse;
@@ -8,6 +9,7 @@ import com.linkpulse.link.entity.Link;
 import com.linkpulse.link.repository.LinkRepository;
 import com.linkpulse.shared.config.AppProperties;
 import com.linkpulse.shared.exception.ConflictException;
+import com.linkpulse.shared.exception.ForbiddenException;
 import com.linkpulse.shared.exception.GoneException;
 import com.linkpulse.shared.exception.NotFoundException;
 import com.linkpulse.shared.web.PageResponse;
@@ -41,6 +43,11 @@ public class LinkService {
 
     @Transactional
     public LinkResponse createLink(CreateLinkRequest request, TenantContext tenant) {
+        User creator = userRepository.getReferenceById(tenant.userId());
+        if (!creator.isVerified()) {
+            throw new ForbiddenException("Confirm your email address before you create links.");
+        }
+
         String shortCode;
         if (request.getCustomAlias() != null && !request.getCustomAlias().trim().isEmpty()) {
             shortCode = request.getCustomAlias().trim();
@@ -60,8 +67,8 @@ public class LinkService {
                 : defaultTitle(request.getOriginalUrl()));
         link.setIsActive(true);
         link.setExpiresAt(request.getExpiresAt());
+        link.setCreatedBy(creator);
         // Only the ids are needed, and TenantContext has already checked them.
-        link.setCreatedBy(userRepository.getReferenceById(tenant.userId()));
         link.setOrganization(organizationRepository.getReferenceById(tenant.organizationId()));
         link.setWorkspace(workspaceRepository.getReferenceById(tenant.workspaceId()));
 

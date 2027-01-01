@@ -7,4 +7,10 @@ import jakarta.validation.constraints.Size;
 public record AcceptInvitationRequest(
         @NotBlank @Size(max = 255) String name,
         @NotBlank @Size(min = 8, max = 128) String password) {
+
+    /** Without the password, which must not end up in a log. */
+    @Override
+    public String toString() {
+        return "AcceptInvitationRequest[name=" + name + "]";
+    }
 }

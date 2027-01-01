@@ -1,6 +1,7 @@
 package com.linkpulse.link.service;
 
 import com.linkpulse.link.service.ClickCounter;
+import com.linkpulse.identity.entity.User;
 import com.linkpulse.identity.repository.UserRepository;
 import com.linkpulse.link.dto.CreateLinkRequest;
 import com.linkpulse.link.repository.LinkRepository;
@@ -24,7 +25,8 @@ import static org.mockito.Mockito.when;
 class LinkServiceTests {
 
     private final LinkRepository linkRepository = mock(LinkRepository.class);
-    private final LinkService linkService = new LinkService(linkRepository, mock(UserRepository.class),
+    private final UserRepository userRepository = mock(UserRepository.class);
+    private final LinkService linkService = new LinkService(linkRepository, userRepository,
             mock(OrganizationRepository.class), mock(WorkspaceRepository.class), new PolicyService(), mock(ClickCounter.class),
             new AppProperties("http://localhost:8080", "http://localhost:8080", null));
 
@@ -32,6 +34,9 @@ class LinkServiceTests {
     @Test
     void defaultTitleFromLongUrlFitsTheColumn() {
         when(linkRepository.save(any())).then(returnsFirstArg());
+        User creator = new User();
+        creator.setVerified(true);
+        when(userRepository.getReferenceById(any())).thenReturn(creator);
         String url = "https://example.com/" + "x".repeat(400);
 
         TenantContext tenant = new TenantContext(

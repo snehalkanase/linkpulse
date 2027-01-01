@@ -3,8 +3,10 @@ package com.linkpulse.identity.controller;
 import com.linkpulse.identity.dto.AuthDTOs.AuthResponse;
 import com.linkpulse.identity.dto.AuthDTOs.LoginRequest;
 import com.linkpulse.identity.dto.AuthDTOs.RegisterRequest;
+import com.linkpulse.identity.dto.VerifyEmailRequest;
 import com.linkpulse.identity.service.AuthRateLimiter;
 import com.linkpulse.identity.service.AuthService;
+import com.linkpulse.identity.service.EmailVerificationService;
 import com.linkpulse.identity.service.RefreshTokenService;
 import com.linkpulse.identity.service.Session;
 import jakarta.servlet.http.HttpServletRequest;
@@ -28,6 +30,7 @@ public class AuthController {
 
     private final AuthService authService;
     private final RefreshTokenService refreshTokenService;
+    private final EmailVerificationService emailVerificationService;
     private final AuthRateLimiter rateLimiter;
 
     @PostMapping("/register")
@@ -63,6 +66,13 @@ public class AuthController {
         return ResponseEntity.noContent()
                 .header(HttpHeaders.SET_COOKIE, refreshCookie("", Duration.ZERO)) // tells the browser to delete it
                 .build();
+    }
+
+    /** Confirms the email address a token was sent to. Not rate-limited, because tokens can't be guessed. */
+    @PostMapping("/verify-email")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void verifyEmail(@Valid @RequestBody VerifyEmailRequest request) {
+        emailVerificationService.verify(request.token());
     }
 
     private static ResponseEntity<AuthResponse> respond(HttpStatus status, Session session) {

@@ -12,8 +12,9 @@ import java.time.Duration;
 import java.util.Locale;
 
 /**
- * Slows down password guessing (ADR-002). Attempts count per IP address, against one attacker
- * trying many accounts, and per email, against many addresses trying one account.
+ * Slows down password guessing (ADR-002), and filling someone's mailbox with our emails. Attempts
+ * count per IP address, against one attacker trying many accounts, and per account, against many
+ * addresses trying one account.
  *
  * <p>The counts are in this instance's memory, so several instances would each allow the limit.
  */
@@ -37,10 +38,13 @@ public class AuthRateLimiter {
         this.attemptsPerMinute = attemptsPerMinute;
     }
 
-    /** @param action what is attempted, such as "login"; each action has its own limit */
-    public void check(String action, String ip, String email) {
+    /**
+     * @param action  what is attempted, such as "login"; each action has its own limit
+     * @param account the email address, or the user id of someone who is logged in
+     */
+    public void check(String action, String ip, String account) {
         countAttempt(action + " ip " + ip);
-        countAttempt(action + " email " + email.trim().toLowerCase(Locale.ROOT));
+        countAttempt(action + " account " + account.trim().toLowerCase(Locale.ROOT));
     }
 
     private void countAttempt(String key) {

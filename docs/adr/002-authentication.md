@@ -52,12 +52,23 @@ What the design has to deliver:
 - `POST /api/v1/auth/logout` revokes the family and clears the cookie.
 - A password reset revokes all of the user's families.
 
+### Email verification
+
+- A new account is logged in right away, but **can't create links** until its email address is confirmed. Otherwise anyone could publish links under someone else's address. Whether it is confirmed is read from the database, so it counts at once.
+- Sign-up emails a link with a random 256-bit token. **Only its SHA-256 hash is stored**, in `user_tokens`. The token works once, for 24 hours, and a newer one replaces it.
+- `POST /api/v1/auth/verify-email` takes the token and needs no login, because people often read their email on another device.
+- `POST /api/v1/me/verification-email` sends the email again. It is rate-limited like logins.
+- The email contains nothing the user typed, because anyone can sign up with someone else's address.
+- If the email can't be sent, the account still exists, and the user can ask for another one.
+- Accepting an invitation confirms the address too, because its link was only sent there (ADR-001).
+
 ### Public endpoints
 
 Everything requires authentication except:
 
 - the redirect (`GET /{code}`);
 - `/api/v1/auth/**`;
+- `POST /api/v1/invitations/{token}/accept`;
 - `/actuator/health`;
 - Swagger, in the dev profile only.
 

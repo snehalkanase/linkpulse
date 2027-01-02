@@ -151,6 +151,12 @@ public class AuthService {
             throw new UnauthorizedException("Invalid email or password");
         }
         User user = found.get();
+        // If the password was replaced during the check, the new one counts. The lock makes a password
+        // reset wait for this session, so that it can end it.
+        String latestHash = userRepository.findAndLockPasswordHash(user.getId());
+        if (!latestHash.equals(hash) && !passwordEncoder.matches(request.getPassword(), latestHash)) {
+            throw new UnauthorizedException("Invalid email or password");
+        }
         // Only now is the password known, so this is the moment to replace a bcrypt or weaker hash.
         if (passwordEncoder.upgradeEncoding(user.getPasswordHash())) {
             user.setPasswordHash(passwordEncoder.encode(request.getPassword()));

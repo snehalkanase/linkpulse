@@ -12,7 +12,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mail.MailSender;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.nio.charset.StandardCharsets;
@@ -37,6 +39,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 class RefreshCookieTests {
 
     private static final Duration THIRTY_DAYS = Duration.ofDays(30);
+
+    /** Signing up sends an email. */
+    @MockitoBean
+    private MailSender mailSender;
 
     @Autowired
     private MockMvc mvc;

@@ -26,7 +26,8 @@ public class UserToken {
 
     /** What the token allows. The names are stored in the database. */
     public enum Purpose {
-        VERIFY_EMAIL
+        VERIFY_EMAIL,
+        RESET_PASSWORD
     }
 
     @Id

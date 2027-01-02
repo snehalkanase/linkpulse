@@ -27,6 +27,7 @@ class SecretsInLogsTests {
                 RegisterRequest.builder().email("a@example.com").password("s3cret").build(),
                 new AcceptInvitationRequest("Ann", "s3cret"),
                 new VerifyEmailRequest("s3cret"),
+                new ConfirmPasswordResetRequest("s3cret", "s3cret"),
                 response,
                 new AcceptInvitationResponse(null, response),
                 new Session(response, "s3cret"));

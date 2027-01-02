@@ -5,12 +5,14 @@ import com.linkpulse.tenancy.entity.Organization;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.DynamicUpdate;
 
 
 @Entity
 @Table(name = "users", uniqueConstraints = {
         @UniqueConstraint(columnNames = "email")
 })
+@DynamicUpdate // Saves only what changed, or saving something else could bring back a password that was just replaced.
 @Getter
 @Setter
 public class User extends BaseEntity {

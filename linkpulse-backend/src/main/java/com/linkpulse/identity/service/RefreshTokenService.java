@@ -79,6 +79,16 @@ public class RefreshTokenService {
     }
 
     /**
+     * Logs the user out everywhere.
+     *
+     * @param user locked by the caller, so that no session can be started or continued in the meantime
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void endAllSessions(User user) {
+        refreshTokenRepository.revokeAllOfUser(user.getId(), Instant.now());
+    }
+
+    /**
      * Refreshes and logouts of one user happen one after the other. Otherwise a token created while
      * its session is being ended could escape. The token is read after the lock, to see its latest state.
      */

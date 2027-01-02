@@ -19,4 +19,8 @@ public interface UserRepository extends BaseRepository<User, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from User u where u.id = :id")
     Optional<User> findAndLockById(UUID id);
+
+    /** The same lock, with the latest password hash even if the user was already loaded. */
+    @Query(value = "select password_hash from users where id = :id for no key update", nativeQuery = true)
+    String findAndLockPasswordHash(UUID id);
 }

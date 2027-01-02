@@ -13,13 +13,14 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
-/** Login, sign-up and verification emails allow 5 attempts a minute per IP address and per account (ADR-002). */
+/** Login, sign-up, verification emails and password resets allow 5 attempts a minute per IP address and account (ADR-002). */
 @SpringBootTest(properties = "app.auth-attempts-per-minute=5")
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
@@ -89,6 +90,19 @@ class RateLimitTests {
         assertThat(sendVerificationEmail(newIp(), someoneElse).getStatus()).as("another account").isEqualTo(204);
     }
 
+    /** The same for an address without an account, or the limit would tell the two apart. */
+    @Test
+    void theSixthPasswordResetForOneEmailIsRefused() throws Exception {
+        String known = newEmail();
+        assertThat(register(newIp(), known).getStatus()).isEqualTo(201);
+        for (String email : List.of(known, newEmail())) {
+            for (int i = 0; i < 5; i++) {
+                assertThat(requestPasswordReset(newIp(), email).getStatus()).isEqualTo(202);
+            }
+            expectTooMany(requestPasswordReset(newIp(), email));
+        }
+    }
+
     /** The web app calls these by itself, and they can't be used to guess passwords. */
     @Test
     void refreshAndLogoutAreNotLimited() throws Exception {
@@ -128,6 +142,10 @@ class RateLimitTests {
         return send(ip, "register", """
                 {"email":"%s","password":"password1","name":"R","organizationName":"Limits"}"""
                 .formatted(email));
+    }
+
+    private MockHttpServletResponse requestPasswordReset(String ip, String email) throws Exception {
+        return send(ip, "password-reset", "{\"email\":\"" + email + "\"}");
     }
 
     private MockHttpServletResponse sendVerificationEmail(String ip, String session) throws Exception {

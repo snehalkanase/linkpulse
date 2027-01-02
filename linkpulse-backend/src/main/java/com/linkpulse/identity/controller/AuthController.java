@@ -3,10 +3,13 @@ package com.linkpulse.identity.controller;
 import com.linkpulse.identity.dto.AuthDTOs.AuthResponse;
 import com.linkpulse.identity.dto.AuthDTOs.LoginRequest;
 import com.linkpulse.identity.dto.AuthDTOs.RegisterRequest;
+import com.linkpulse.identity.dto.ConfirmPasswordResetRequest;
+import com.linkpulse.identity.dto.PasswordResetRequest;
 import com.linkpulse.identity.dto.VerifyEmailRequest;
 import com.linkpulse.identity.service.AuthRateLimiter;
 import com.linkpulse.identity.service.AuthService;
 import com.linkpulse.identity.service.EmailVerificationService;
+import com.linkpulse.identity.service.PasswordResetService;
 import com.linkpulse.identity.service.RefreshTokenService;
 import com.linkpulse.identity.service.Session;
 import jakarta.servlet.http.HttpServletRequest;
@@ -31,6 +34,7 @@ public class AuthController {
     private final AuthService authService;
     private final RefreshTokenService refreshTokenService;
     private final EmailVerificationService emailVerificationService;
+    private final PasswordResetService passwordResetService;
     private final AuthRateLimiter rateLimiter;
 
     @PostMapping("/register")
@@ -73,6 +77,21 @@ public class AuthController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void verifyEmail(@Valid @RequestBody VerifyEmailRequest request) {
         emailVerificationService.verify(request.token());
+    }
+
+    /** The answer is always the same, so that nobody can find out who has an account. */
+    @PostMapping("/password-reset")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public void requestPasswordReset(@Valid @RequestBody PasswordResetRequest request, HttpServletRequest http) {
+        rateLimiter.check("password reset", http.getRemoteAddr(), request.email());
+        passwordResetService.requestLink(request.email());
+    }
+
+    /** Sets a new password and logs the user out everywhere. Not rate-limited, because tokens can't be guessed. */
+    @PostMapping("/password-reset/confirm")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void resetPassword(@Valid @RequestBody ConfirmPasswordResetRequest request) {
+        passwordResetService.reset(request.token(), request.password());
     }
 
     private static ResponseEntity<AuthResponse> respond(HttpStatus status, Session session) {

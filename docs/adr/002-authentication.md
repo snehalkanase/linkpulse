@@ -50,7 +50,7 @@ What the design has to deliver:
 - **Rotated on every use.** `POST /api/v1/auth/refresh` issues a new refresh token and access token, and marks the old token as replaced by the new one.
 - **Reuse detection:** presenting a token that has already been replaced or revoked revokes its whole **family**, meaning every token descended from that login. The user must sign in again. A stolen token can therefore be used at most until either the thief or the real user refreshes next.
 - `POST /api/v1/auth/logout` revokes the family and clears the cookie.
-- A password reset revokes all of the user's families.
+- A password reset revokes all of the user's families (see below).
 
 ### Email verification
 
@@ -61,6 +61,14 @@ What the design has to deliver:
 - The email contains nothing the user typed, because anyone can sign up with someone else's address.
 - If the email can't be sent, the account still exists, and the user can ask for another one.
 - Accepting an invitation confirms the address too, because its link was only sent there (ADR-001).
+
+### Password reset
+
+- `POST /api/v1/auth/password-reset` takes an email address and **always answers 202**, before anything is looked up or sent. Neither the answer nor its timing tells whether there is an account. It is rate-limited like logins.
+- The link in the email contains a token like the one for email verification, but it works for only **30 minutes**.
+- `POST /api/v1/auth/password-reset/confirm` takes the token and the new password. It revokes all of the user's refresh families, so every device has to log in again. A login with the old password at the same moment doesn't survive either.
+- As after a logout, access tokens that were already issued stay valid until they expire, at most 15 minutes.
+- A reset also confirms the email address. So the owner of an address can take over an account that someone else created with it.
 
 ### Public endpoints
 

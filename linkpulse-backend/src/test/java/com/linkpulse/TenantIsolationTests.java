@@ -39,6 +39,7 @@ import java.util.TreeMap;
 import java.util.UUID;
 import java.util.stream.Stream;
 
+import static java.util.Map.entry;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -57,16 +58,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(TestcontainersConfiguration.class)
 class TenantIsolationTests {
 
-    private static final Map<String, String> NO_WORKSPACE_DATA = Map.of(
-            "GET /{shortCode}", "public: short links work for everyone",
-            "POST /api/v1/auth/register", "public",
-            "POST /api/v1/auth/login", "public",
-            "POST /api/v1/auth/refresh", "public",
-            "POST /api/v1/auth/logout", "public",
-            "POST /api/v1/auth/verify-email", "the token decides, see EmailVerificationTests",
-            "GET /api/v1/me", "only about the caller, see MeTests",
-            "POST /api/v1/me/verification-email", "only about the caller, see EmailVerificationTests",
-            "POST /api/v1/invitations/{token}/accept", "the token decides, see InvitationTests");
+    private static final Map<String, String> NO_WORKSPACE_DATA = Map.ofEntries(
+            entry("GET /{shortCode}", "public: short links work for everyone"),
+            entry("POST /api/v1/auth/register", "public"),
+            entry("POST /api/v1/auth/login", "public"),
+            entry("POST /api/v1/auth/refresh", "public"),
+            entry("POST /api/v1/auth/logout", "public"),
+            entry("POST /api/v1/auth/verify-email", "the token decides, see EmailVerificationTests"),
+            entry("POST /api/v1/auth/password-reset", "public"),
+            entry("POST /api/v1/auth/password-reset/confirm", "the token decides, see PasswordResetTests"),
+            entry("GET /api/v1/me", "only about the caller, see MeTests"),
+            entry("POST /api/v1/me/verification-email", "only about the caller, see EmailVerificationTests"),
+            entry("POST /api/v1/invitations/{token}/accept", "the token decides, see InvitationTests"));
 
     /** A valid body for each request type. */
     private static final Map<Class<?>, String> BODIES = Map.of(

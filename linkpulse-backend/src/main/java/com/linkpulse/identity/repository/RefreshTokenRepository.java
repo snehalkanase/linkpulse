@@ -25,4 +25,9 @@ public interface RefreshTokenRepository extends BaseRepository<RefreshToken, UUI
     @Modifying
     @Query("update RefreshToken t set t.revokedAt = :now where t.user.id = :userId and t.revokedAt is null")
     void revokeAllOfUser(UUID userId, Instant now);
+
+    @Modifying
+    @Query("update RefreshToken t set t.revokedAt = :now"
+            + " where t.user.id = :userId and t.familyId <> :familyId and t.revokedAt is null")
+    void revokeOtherFamilies(UUID userId, UUID familyId, Instant now);
 }

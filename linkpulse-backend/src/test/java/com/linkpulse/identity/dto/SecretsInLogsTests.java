@@ -28,6 +28,7 @@ class SecretsInLogsTests {
                 new AcceptInvitationRequest("Ann", "s3cret"),
                 new VerifyEmailRequest("s3cret"),
                 new ConfirmPasswordResetRequest("s3cret", "s3cret"),
+                new ChangePasswordRequest("s3cret", "s3cret"),
                 response,
                 new AcceptInvitationResponse(null, response),
                 new Session(response, "s3cret"));

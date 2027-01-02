@@ -21,12 +21,13 @@ import java.util.UUID;
 
 import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** GET /api/v1/me: everything the web app needs to start. */
+/** /api/v1/me: everything the web app needs to start, and changing the name. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
@@ -141,10 +142,50 @@ class MeTests {
 
         me().andExpect(status().isUnauthorized())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+        update("{\"name\":\"Ann Lee\"}").andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void theNameCanBeChanged() throws Exception {
+        update("{\"name\":\"Ann Lee\"}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.name").value("Ann Lee"))
+                .andExpect(jsonPath("$.organization.name").value("Acme"))
+                .andExpect(jsonPath("$.workspaces[*].name", contains("Default")));
+
+        me().andExpect(jsonPath("$.user.name").value("Ann Lee"));
+    }
+
+    /** A new address would have to be confirmed first. */
+    @Test
+    void nothingElseCanBeChanged() throws Exception {
+        update("""
+                {"name":"Ann Lee","email":"other@example.com","emailVerified":true,"verified":true,"role":"OWNER",
+                 "user":{"email":"other@example.com"},"organization":{"name":"Other","role":"OWNER"}}""")
+                .andExpect(status().isOk());
+
+        me().andExpect(jsonPath("$.user.email").value(email))
+                .andExpect(jsonPath("$.user.emailVerified").value(false))
+                .andExpect(jsonPath("$.organization.name").value("Acme"))
+                .andExpect(jsonPath("$.organization.role").value("MEMBER"));
+    }
+
+    @Test
+    void anInvalidNameIsRefused() throws Exception {
+        for (String body : new String[]{"{}", "{\"name\":null}", "{\"name\":\"  \"}",
+                "{\"name\":\"" + "x".repeat(256) + "\"}"}) {
+            update(body).andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.name").isNotEmpty());
+        }
+
+        me().andExpect(jsonPath("$.user.name").value("Ann"));
     }
 
     private ResultActions me() throws Exception {
         return mvc.perform(get("/api/v1/me").header("Authorization", "Bearer " + accessToken));
+    }
+
+    private ResultActions update(String body) throws Exception {
+        return mvc.perform(patch("/api/v1/me").header("Authorization", "Bearer " + accessToken)
+                .contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
     private UUID addWorkspace(UUID organizationId, String name) {

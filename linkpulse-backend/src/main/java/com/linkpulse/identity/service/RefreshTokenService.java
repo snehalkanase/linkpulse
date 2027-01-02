@@ -89,6 +89,17 @@ public class RefreshTokenService {
     }
 
     /**
+     * Logs the user out everywhere else.
+     *
+     * @param user      locked by the caller, as for {@link #endAllSessions}
+     * @param sessionId the one that stays, from the access token's {@code sid}
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void endOtherSessions(User user, UUID sessionId) {
+        refreshTokenRepository.revokeOtherFamilies(user.getId(), sessionId, Instant.now());
+    }
+
+    /**
      * Refreshes and logouts of one user happen one after the other. Otherwise a token created while
      * its session is being ended could escape. The token is read after the lock, to see its latest state.
      */

@@ -18,7 +18,7 @@ import java.time.Instant;
 
 /**
  * Tokens for the links in emails to a user (ADR-002). Whoever has one reads that user's email.
- * Both methods need the user to be locked, so that a token can't be used while it is being replaced.
+ * Every method needs the user to be locked, so that a token can't be used while it is being replaced.
  */
 @Service
 @RequiredArgsConstructor
@@ -35,7 +35,7 @@ public class UserTokenService {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public String issue(User user, Purpose purpose, Duration lifetime) {
-        userTokenRepository.deleteByUserIdAndPurpose(user.getId(), purpose);
+        revoke(user, purpose);
         String token = SecretToken.generate();
         UserToken stored = new UserToken();
         stored.setUser(user);
@@ -44,6 +44,12 @@ public class UserTokenService {
         stored.setExpiresAt(Instant.now().plus(lifetime));
         userTokenRepository.save(stored);
         return token;
+    }
+
+    /** @param user locked by the caller */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void revoke(User user, Purpose purpose) {
+        userTokenRepository.deleteByUserIdAndPurpose(user.getId(), purpose);
     }
 
     /** @return the user it was sent to, locked until the transaction ends */

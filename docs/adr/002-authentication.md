@@ -70,6 +70,13 @@ What the design has to deliver:
 - As after a logout, access tokens that were already issued stay valid until they expire, at most 15 minutes.
 - A reset also confirms the email address. So the owner of an address can take over an account that someone else created with it.
 
+### Password change
+
+- `POST /api/v1/me/password` takes the current and the new password, from someone who is logged in. Without the current one, anybody at an unlocked laptop could take over the account. It is rate-limited like logins.
+- It revokes all of the user's refresh families **except the one in use**, so every other device has to log in again. Access tokens that were already issued stay valid, as after a reset.
+- A password reset link that is still open stops working, because someone else may have asked for it.
+- A wrong current password is a 400 and not a 401, which would tell the web app that the session has ended.
+
 ### Public endpoints
 
 Everything requires authentication except:

@@ -20,7 +20,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
-/** Login, sign-up, verification emails and password resets allow 5 attempts a minute per IP address and account (ADR-002). */
+/**
+ * Login, sign-up, verification emails, password resets and password changes allow 5 attempts a minute
+ * per IP address and account (ADR-002).
+ */
 @SpringBootTest(properties = "app.auth-attempts-per-minute=5")
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
@@ -103,6 +106,20 @@ class RateLimitTests {
         }
     }
 
+    /** Or someone at an unlocked laptop could guess the current password. */
+    @Test
+    void theSixthPasswordChangeIsRefused() throws Exception {
+        String session = register(newIp(), newEmail()).getContentAsString();
+        for (int i = 0; i < 5; i++) {
+            assertThat(changePassword(newIp(), session, "guess").getStatus()).isEqualTo(400);
+        }
+
+        expectTooMany(changePassword(newIp(), session, "password1"));
+
+        String someoneElse = register(newIp(), newEmail()).getContentAsString();
+        assertThat(changePassword(newIp(), someoneElse, "password1").getStatus()).as("another account").isEqualTo(204);
+    }
+
     /** The web app calls these by itself, and they can't be used to guess passwords. */
     @Test
     void refreshAndLogoutAreNotLimited() throws Exception {
@@ -149,10 +166,20 @@ class RateLimitTests {
     }
 
     private MockHttpServletResponse sendVerificationEmail(String ip, String session) throws Exception {
-        return mvc.perform(post("/api/v1/me/verification-email").with(request -> {
+        return sendLoggedIn(ip, session, "verification-email", "");
+    }
+
+    private MockHttpServletResponse changePassword(String ip, String session, String currentPassword) throws Exception {
+        return sendLoggedIn(ip, session, "password",
+                "{\"currentPassword\":\"" + currentPassword + "\",\"newPassword\":\"new-password\"}");
+    }
+
+    private MockHttpServletResponse sendLoggedIn(String ip, String session, String action, String body) throws Exception {
+        return mvc.perform(post("/api/v1/me/" + action).with(request -> {
             request.setRemoteAddr(ip);
             return request;
-        }).header("Authorization", "Bearer " + JsonPath.read(session, "$.token"))).andReturn().getResponse();
+        }).header("Authorization", "Bearer " + JsonPath.read(session, "$.token"))
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andReturn().getResponse();
     }
 
     private MockHttpServletResponse send(String ip, String action, String body) throws Exception {

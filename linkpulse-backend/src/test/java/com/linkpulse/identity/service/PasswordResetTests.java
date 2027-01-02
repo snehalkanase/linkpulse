@@ -163,6 +163,20 @@ class PasswordResetTests {
         reset(newToken, "new-password").andExpect(status().isNoContent());
     }
 
+    /** Someone who clicks twice gets two emails. */
+    @RepeatedTest(3)
+    void askingTwiceAtOnceLeavesOneLinkThatWorks() throws Exception {
+        assertThat(atOnce(() -> requestReset(email).andReturn().getResponse(),
+                () -> requestReset(email).andReturn().getResponse()))
+                .extracting(MockHttpServletResponse::getStatus).containsExactly(202, 202);
+        waitForBackgroundTasks();
+
+        assertThat(emails).hasSize(2);
+        assertThat(List.of(reset(token(emails.get(0)), "new-password").andReturn().getResponse().getStatus(),
+                reset(token(emails.get(1)), "new-password").andReturn().getResponse().getStatus()))
+                .containsExactlyInAnyOrder(204, 400);
+    }
+
     @Test
     void theAddressMustBeValid() throws Exception {
         for (String address : List.of("", "not-an-address", "x".repeat(250) + "@example.com")) {
@@ -280,10 +294,7 @@ class PasswordResetTests {
     /** The verification link stays valid for a day, so it must not do more than it says. */
     @Test
     void otherTokensDoNotChangeThePassword() throws Exception {
-        Matcher verification = Pattern.compile("/verify-email/(\\S+)").matcher(verificationEmail);
-        assertThat(verification.find()).isTrue();
-
-        for (String token : List.of(verification.group(1), "x".repeat(43), "not a token")) {
+        for (String token : List.of(verificationToken(), "x".repeat(43), "not a token")) {
             reset(token, "new-password").andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.detail", containsString("not valid")));
         }
@@ -313,6 +324,15 @@ class PasswordResetTests {
         mvc.perform(get("/api/v1/me").header("Authorization", "Bearer "
                         + JsonPath.read(login(email, "new-password").getContentAsString(), "$.token")))
                 .andExpect(jsonPath("$.user.emailVerified").value(true));
+    }
+
+    /** Someone who finds the first email later must not get an error. */
+    @Test
+    void theVerificationLinkStillWorksAfterwards() throws Exception {
+        reset(tokenFromNewEmail(), "new-password").andExpect(status().isNoContent());
+
+        mvc.perform(json("/api/v1/auth/verify-email", "{\"token\":\"" + verificationToken() + "\"}"))
+                .andExpect(status().isNoContent());
     }
 
     private void catchEmails() {
@@ -351,6 +371,12 @@ class PasswordResetTests {
 
     private static MockHttpServletRequestBuilder json(String url, String body) {
         return post(url).contentType(MediaType.APPLICATION_JSON).content(body);
+    }
+
+    private String verificationToken() {
+        Matcher link = Pattern.compile("/verify-email/(\\S+)").matcher(verificationEmail);
+        assertThat(link.find()).isTrue();
+        return link.group(1);
     }
 
     private String tokenFromNewEmail() throws Exception {

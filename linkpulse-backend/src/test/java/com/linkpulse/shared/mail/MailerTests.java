@@ -3,6 +3,7 @@ package com.linkpulse.shared.mail;
 import com.icegreen.greenmail.util.GreenMail;
 import com.icegreen.greenmail.util.ServerSetupTest;
 import jakarta.mail.internet.MimeMessage;
+import org.assertj.core.util.Throwables;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -110,6 +111,14 @@ class MailerTests {
         } finally {
             encrypted.stop();
         }
+    }
+
+    /** The app logs this error, and an email can contain a link that works like a password. */
+    @Test
+    void theErrorDoesNotShowWhatTheEmailSays() {
+        inProd(prodSettings(), mailer -> assertThatThrownBy(() -> mailer.send(TO, "Hello", "/reset-password/s3cret"))
+                .isInstanceOf(MailException.class)
+                .satisfies(error -> assertThat(Throwables.getStackTrace(error)).doesNotContain("s3cret")));
     }
 
     /** By default the mail library waits forever, and so would the request that sends the email. */

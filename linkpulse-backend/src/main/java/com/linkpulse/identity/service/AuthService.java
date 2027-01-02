@@ -83,13 +83,14 @@ public class AuthService {
     }
 
     private Session createAccount(RegisterRequest request, String userAgent) {
-        if (userRepository.existsByEmail(request.getEmail())) {
-            throw new ConflictException("User with email '" + request.getEmail() + "' already exists.");
+        String email = request.getEmail().toLowerCase();
+        if (userRepository.existsByEmail(email)) {
+            throw new ConflictException("User with email '" + email + "' already exists.");
         }
         Organization organization = organizationService.create(request.getOrganizationName());
 
         // ADMIN of their own new organization, never of an existing one
-        User savedUser = createUser(request.getEmail().toLowerCase(), request.getName(), request.getPassword(),
+        User savedUser = createUser(email, request.getName(), request.getPassword(),
                 Role.ADMIN, organization, false);
         membershipService.join(organization, savedUser.getId(), OrgRole.OWNER, WorkspaceRole.ADMIN);
 

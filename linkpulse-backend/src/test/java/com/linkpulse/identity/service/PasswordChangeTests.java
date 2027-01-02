@@ -130,22 +130,18 @@ class PasswordChangeTests {
     /** Someone else may have asked for it, and may read the user's email. */
     @Test
     void anOpenResetLinkNoLongerWorks() throws Exception {
-        String token = transaction.execute(status -> userTokenService.issue(
-                userRepository.findAndLockById(userId()).orElseThrow(), Purpose.RESET_PASSWORD, Duration.ofMinutes(30)));
+        String token = issueToken(Purpose.RESET_PASSWORD);
 
         change("password1", "new-password").andExpect(status().isNoContent());
 
-        mvc.perform(json("/api/v1/auth/password-reset/confirm",
-                        "{\"token\":\"%s\",\"password\":\"from-the-link\"}".formatted(token)))
-                .andExpect(status().isBadRequest());
+        resetWithLink(token, "from-the-link").andExpect(status().isBadRequest());
         assertThat(login("new-password").getStatus()).isEqualTo(200);
     }
 
     /** They still have to confirm their address. */
     @Test
     void theVerificationLinkStaysValid() throws Exception {
-        String token = transaction.execute(status -> userTokenService.issue(
-                userRepository.findAndLockById(userId()).orElseThrow(), Purpose.VERIFY_EMAIL, Duration.ofHours(24)));
+        String token = issueToken(Purpose.VERIFY_EMAIL);
 
         change("password1", "new-password").andExpect(status().isNoContent());
 
@@ -174,6 +170,21 @@ class PasswordChangeTests {
                 .extracting(MockHttpServletResponse::getStatus).containsExactlyInAnyOrder(204, 400);
     }
 
+    /** Whichever comes first makes the other one's proof, the old password or the link, worthless. */
+    @RepeatedTest(5)
+    void onlyOneOfAChangeAndAResetAtOnceWorks() throws Exception {
+        String token = issueToken(Purpose.RESET_PASSWORD);
+
+        List<Integer> statuses = atOnce(() -> change("password1", "changed-password").andReturn().getResponse(),
+                () -> resetWithLink(token, "reset-password").andReturn().getResponse())
+                .stream().map(MockHttpServletResponse::getStatus).toList();
+
+        assertThat(statuses).containsExactlyInAnyOrder(204, 400);
+        boolean changed = statuses.get(0) == 204;
+        assertThat(login("changed-password").getStatus()).isEqualTo(changed ? 200 : 401);
+        assertThat(login("reset-password").getStatus()).isEqualTo(changed ? 401 : 200);
+    }
+
     /** Their access token is valid until it expires. */
     @Test
     void aDeletedUserGets401() throws Exception {
@@ -182,8 +193,16 @@ class PasswordChangeTests {
         change("password1", "new-password").andExpect(status().isUnauthorized());
     }
 
-    private UUID userId() {
-        return jdbc.queryForObject("SELECT id FROM users WHERE email = ?", UUID.class, email);
+    /** @return the token that would be in the email */
+    private String issueToken(Purpose purpose) {
+        UUID userId = jdbc.queryForObject("SELECT id FROM users WHERE email = ?", UUID.class, email);
+        return transaction.execute(status -> userTokenService.issue(
+                userRepository.findAndLockById(userId).orElseThrow(), purpose, Duration.ofMinutes(30)));
+    }
+
+    private ResultActions resetWithLink(String token, String password) throws Exception {
+        return mvc.perform(json("/api/v1/auth/password-reset/confirm",
+                "{\"token\":\"%s\",\"password\":\"%s\"}".formatted(token, password)));
     }
 
     private MockHttpServletResponse signUp(String address) throws Exception {

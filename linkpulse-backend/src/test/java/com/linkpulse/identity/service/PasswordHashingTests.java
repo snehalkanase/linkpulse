@@ -5,6 +5,7 @@ import com.linkpulse.identity.dto.AuthDTOs.LoginRequest;
 import com.linkpulse.identity.dto.AuthDTOs.RegisterRequest;
 import com.linkpulse.shared.exception.UnauthorizedException;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -14,7 +15,13 @@ import org.springframework.mail.MailSender;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -71,6 +78,24 @@ class PasswordHashingTests {
         assertThat(login(PASSWORD)).isEqualTo(email);
         assertThat(storedPassword()).startsWith("{argon2}");
         assertThat(login(PASSWORD)).isEqualTo(email);
+    }
+
+    /** The slower one finds a new hash when it has checked the old one, but the password is still right. */
+    @RepeatedTest(3)
+    void twoLoginsAtOnceWithAnOlderHashBothWork() throws Exception {
+        store("{bcrypt}" + new BCryptPasswordEncoder(4).encode(PASSWORD));
+        CyclicBarrier start = new CyclicBarrier(2);
+        Callable<String> login = () -> {
+            start.await();
+            return login(PASSWORD);
+        };
+
+        try (ExecutorService threads = Executors.newFixedThreadPool(2)) {
+            for (Future<String> result : threads.invokeAll(List.of(login, login))) {
+                assertThat(result.get()).isEqualTo(email);
+            }
+        }
+        assertThat(storedPassword()).startsWith("{argon2}");
     }
 
     @Test

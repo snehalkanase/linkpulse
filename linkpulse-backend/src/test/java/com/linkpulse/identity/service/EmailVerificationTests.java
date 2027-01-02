@@ -100,6 +100,20 @@ class EmailVerificationTests {
                 .isCloseTo(Instant.now().plus(Duration.ofHours(24)), within(Duration.ofMinutes(1)));
     }
 
+    /** The same address in capitals is the same address. */
+    @Test
+    void signingUpAgainWithTheSameAddressChangesNothing() throws Exception {
+        signUp(email);
+
+        for (String same : List.of(email, email.toUpperCase())) {
+            register(same).andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.detail", containsString("already exists")));
+        }
+
+        assertThat(emails).as("only the first one").hasSize(1);
+        verify(tokenFromLastEmail()).andExpect(status().isNoContent());
+    }
+
     /** Anyone can sign up with someone else's address, and must not get a message of their own delivered there. */
     @Test
     void theEmailContainsNothingTheUserTyped() throws Exception {
@@ -300,10 +314,13 @@ class EmailVerificationTests {
 
     /** @return the answer to the sign-up */
     private String signUp(String address) throws Exception {
+        return register(address).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+    }
+
+    private ResultActions register(String address) throws Exception {
         return mvc.perform(json(post("/api/v1/auth/register"), """
-                        {"email":"%s","password":"password1","name":"Win a prize","organizationName":"Free money"}"""
-                        .formatted(address)))
-                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+                {"email":"%s","password":"password1","name":"Win a prize","organizationName":"Free money"}"""
+                .formatted(address)));
     }
 
     private ResultActions verify(String token) throws Exception {
